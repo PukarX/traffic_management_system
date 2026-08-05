@@ -1,0 +1,10 @@
+data/*.xml
+data/*.sumocfg
+venv/
+__pycache__/
+*.pyc
+.env
+.DS_Store
+results/models/*.zip
+results/monitors/
+results/tensorboard/
