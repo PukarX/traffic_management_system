@@ -1,0 +1,9 @@
+========================================================================
+DEMO SUMMARY
+========================================================================
+Corridor: 12 connected signals, 66 road pairs, graph in results/road_graph.json
+Observation: 12 features/node x 48 nodes x 10-step history + 48-dim green-phase mask = 5808 dims
+Fixed-green baseline mean reward/step: -0.0103
+mlp: mean ep reward = -2.31
+tgnn: mean ep reward = -2.40
+Figures written to: /Users/pukarchalise/Projects/smart-traffic-kathmandu/results/defense

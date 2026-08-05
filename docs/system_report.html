@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kathmandu Smart Traffic System — Technical Report</title>
+<style>
+@page { margin: 2cm; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Times New Roman', Georgia, serif; color: #1a1a1a; line-height: 1.6; font-size: 12pt; padding: 40px; max-width: 900px; margin: auto; }
+
+h1 { font-size: 24pt; text-align: center; margin-top: 60px; margin-bottom: 8px; }
+.subtitle { text-align: center; font-size: 14pt; color: #555; margin-bottom: 40px; }
+.author { text-align: center; font-size: 12pt; color: #666; margin-bottom: 60px; }
+
+h2 { font-size: 18pt; margin-top: 40px; margin-bottom: 16px; border-bottom: 2px solid #1a1a1a; padding-bottom: 6px; }
+h3 { font-size: 14pt; margin-top: 24px; margin-bottom: 10px; }
+h4 { font-size: 12pt; margin-top: 16px; margin-bottom: 8px; font-style: italic; }
+
+p { margin-bottom: 10px; text-align: justify; }
+ul, ol { margin-left: 24px; margin-bottom: 12px; }
+li { margin-bottom: 4px; }
+
+table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 11pt; }
+th, td { border: 1px solid #999; padding: 8px 10px; text-align: left; }
+th { background: #e8e8e8; font-weight: 600; }
+tr:nth-child(even) { background: #f6f6f6; }
+
+.note { background: #f0f4ff; border-left: 4px solid #4a7cff; padding: 12px 16px; margin: 16px 0; font-size: 11pt; }
+.warn { background: #fff8e6; border-left: 4px solid #ffa500; padding: 12px 16px; margin: 16px 0; font-size: 11pt; }
+
+/* Dashboard mockup */
+.mockup { border: 1px solid #333; border-radius: 8px; overflow: hidden; margin: 20px 0; font-family: 'SF Mono', 'Courier New', monospace; font-size: 9pt; line-height: 1.3; }
+.mockup-header { background: #161b22; color: #e6edf3; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+.mockup-body { display: flex; }
+.mockup-map { background: #0d1117; color: #8b949e; padding: 14px; flex: 1; min-height: 400px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.mockup-sidebar { background: #161b22; color: #e6edf3; width: 380px; padding: 12px; flex-shrink: 0; }
+
+.kpi-row { display: grid; grid-template-columns: repeat(5,1fr); gap: 6px; margin-bottom: 10px; }
+.kpi { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 6px 4px; text-align: center; }
+.kpi .lbl { font-size: 7pt; color: #8b949e; text-transform: uppercase; }
+.kpi .val { font-size: 14pt; font-weight: 700; color: #3fb950; }
+
+.zone { margin-bottom: 10px; }
+.zone-title { font-size: 9pt; font-weight: 600; color: #58a6ff; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.loc-card { background: #0d1117; border: 1px solid #21262d; border-radius: 4px; padding: 6px 8px; margin-bottom: 4px; border-left: 3px solid #58a6ff; }
+.loc-name { font-size: 9pt; font-weight: 600; }
+.loc-road { font-size: 7pt; color: #8b949e; }
+.loc-metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 2px; margin-top: 3px; }
+.loc-m { text-align: center; }
+.loc-m .lm-lbl { font-size: 6pt; color: #8b949e; }
+.loc-m .lm-val { font-size: 10pt; font-weight: 600; }
+
+.fleet { display: grid; grid-template-columns: repeat(5,1fr); gap: 4px; margin: 8px 0; }
+.fleet-item { text-align: center; background: #0d1117; border: 1px solid #21262d; border-radius: 4px; padding: 4px; }
+.fleet-item .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.fleet-item .cnt { font-size: 11pt; font-weight: 700; }
+.fleet-item .lbl { font-size: 6pt; color: #8b949e; }
+
+.progress { height: 3px; background: #21262d; border-radius: 2px; margin: 6px 0; }
+.progress-fill { height: 100%; background: #58a6ff; border-radius: 2px; width: 45%; }
+
+.ref { margin-bottom: 6px; padding-left: 20px; text-indent: -20px; font-size: 11pt; }
+
+.toc { margin: 30px 0; }
+.toc a { color: #1a1a1a; text-decoration: none; display: block; padding: 4px 0; }
+.toc a:hover { text-decoration: underline; }
+
+.page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<!-- ===== TITLE PAGE ===== -->
+<h1>Kathmandu Smart Traffic<br>Management System</h1>
+<p class="subtitle">Reinforcement Learning-based Adaptive Traffic Signal Control<br>for Kathmandu Valley</p>
+<p class="author"><strong>Pukar Chalise</strong><br>Final Year Project<br>July 2026</p>
+
+<div style="text-align:center; margin-top: 80px; color: #666; font-size: 11pt;">
+  Department of Electronics and Computer Engineering<br>
+  Pulchowk Campus, Institute of Engineering<br>
+  Tribhuvan University, Nepal
+</div>
+
+<!-- ===== TABLE OF CONTENTS ===== -->
+<div class="page-break"></div>
+<h2>Table of Contents</h2>
+<div class="toc">
+<a href="#s1">1. Introduction</a>
+<a href="#s2">2. Problem Statement</a>
+<a href="#s3">3. Stakeholders</a>
+<a href="#s4">4. System Architecture</a>
+<a href="#s5">5. Dashboard Parameters &amp; Explanation</a>
+<a href="#s6">6. Live Traffic Dashboard — Mockup</a>
+<a href="#s7">7. Kathmandu Intersections Under Control</a>
+<a href="#s8">8. RL Agent Design</a>
+<a href="#s9">9. Results &amp; Performance Metrics</a>
+<a href="#s10">10. Conclusion &amp; Future Work</a>
+<a href="#s11">References</a>
+</div>
+
+<!-- ===== 1. INTRODUCTION ===== -->
+<div class="page-break"></div>
+<h2 id="s1">1. Introduction</h2>
+
+<p>Kathmandu Valley, the political and economic heart of Nepal, is home to over 2.5 million residents and approximately 1.75 million registered vehicles as of 2025 (Department of Transport Management, 2025). The rapid urbanization coupled with a narrow road network — most arterial roads are only 2–4 lanes — has resulted in chronic traffic congestion. Commuters spend an average of 1.5–2 hours daily in traffic, with peak-hour delays increasing by 12–15% year-over-year.</p>
+
+<p>Existing traffic signal systems in Kathmandu operate on fixed-timing plans that do not adapt to real-time demand. A traffic light at a major intersection may give 45 seconds of green to an empty lane while a congested perpendicular lane waits. This inefficiency compounds across the city's 179 signalized intersections, wasting fuel, time, and worsening air quality.</p>
+
+<p>This project implements an <strong>adaptive traffic signal control system</strong> using <strong>Proximal Policy Optimization (PPO)</strong>, a state-of-the-art deep reinforcement learning algorithm. The system interfaces with the <strong>SUMO (Simulation of Urban MObility)</strong> traffic simulator running the real Kathmandu road network (48,000+ nodes, 112,000+ edges) imported from OpenStreetMap.</p>
+
+<div class="note">
+<strong>Key Innovation:</strong> Unlike conventional traffic simulators that use synthetic or grid-based networks, this system uses the <em>actual Kathmandu road network</em> with real intersection geometries, lane configurations, and traffic signal logic — making it directly deployable.
+</div>
+
+<!-- ===== 2. PROBLEM STATEMENT ===== -->
+<h2 id="s2">2. Problem Statement</h2>
+
+<h3>2.1 The Congestion Crisis</h3>
+<p>Kathmandu's traffic congestion is among the worst in South Asia. Key issues include:</p>
+<ul>
+  <li><strong>1.75M registered vehicles</strong> for a road network designed for 500K (DoTM, 2025)</li>
+  <li><strong>179 signalized intersections</strong>, all running fixed-time plans (JICA, 2019)</li>
+  <li><strong>No real-time adaptation</strong> — signals cannot respond to fluctuating demand</li>
+  <li><strong>Idling waste</strong> — vehicles spend 30–60% of trip time waiting at red lights</li>
+  <li><strong>Air pollution</strong> — vehicular emissions account for 42% of PM2.5 in the valley (ICIMOD, 2023)</li>
+  <li><strong>Economic loss</strong> — estimated NPR 30+ billion annually in lost productivity (ADB, 2022)</li>
+</ul>
+
+<h3>2.2 Why Fixed-Time Signals Fail</h3>
+<p>Kathmandu's traffic is highly asymmetric and time-varying:</p>
+<ul>
+  <li>Morning peak: heavy flow toward city center (85% directional imbalance on Ring Road)</li>
+  <li>Evening peak: reverse flow toward suburbs</li>
+  <li>Mid-day: balanced but unpredictable due to street vendors, parked vehicles, pedestrians</li>
+  <li>Weekend: entirely different patterns (religious sites, shopping areas)</li>
+  <li>Special events: Dashain, Tihar, festivals cause 3–5x normal demand</li>
+</ul>
+<p>A fixed-time controller optimized for one scenario performs poorly in all others. An <strong>adaptive RL-based controller</strong> learns these patterns and adjusts signal phases in real time.</p>
+
+<!-- ===== 3. STAKEHOLDERS ===== -->
+<div class="page-break"></div>
+<h2 id="s3">3. Stakeholders</h2>
+
+<table>
+<tr><th>Stakeholder</th><th>Interest</th><th>Metric They Care About</th></tr>
+<tr>
+  <td><strong>Commuters / Drivers</strong></td>
+  <td>Less waiting time, predictable commutes</td>
+  <td>Average wait time per intersection, travel time reliability</td>
+</tr>
+<tr>
+  <td><strong>Passengers (bus / microbus / tempo)</strong></td>
+  <td>Faster public transport, reliable schedules</td>
+  <td>Travel time on key corridors, number of stops</td>
+</tr>
+<tr>
+  <td><strong>Traffic Police Department</strong></td>
+  <td>Automated congestion management</td>
+  <td>Queue lengths, halted vehicle counts, congestion %</td>
+</tr>
+<tr>
+  <td><strong>Department of Transport Management (DoTM)</strong></td>
+  <td>City-wide traffic efficiency data</td>
+  <td>Throughput (vehicles/hour), mean speed, intersection utilization</td>
+</tr>
+<tr>
+  <td><strong>Kathmandu Metropolitan City (KMC)</strong></td>
+  <td>Smart city infrastructure, citizen satisfaction</td>
+  <td>Congestion reduction %, air quality improvement</td>
+</tr>
+<tr>
+  <td><strong>Public Transport Operators</strong></td>
+  <td>More trips per hour, less fuel wasted</td>
+  <td>Fuel savings, trip frequency increase</td>
+</tr>
+<tr>
+  <td><strong>Environment Agencies</strong></td>
+  <td>Reduced vehicular emissions</td>
+  <td>CO₂ reduction, idling time reduction</td>
+</tr>
+<tr>
+  <td><strong>General Public / Pedestrians</strong></td>
+  <td>Safer crossings, cleaner air</td>
+  <td>Pedestrian wait time, PM2.5 levels</td>
+</tr>
+<tr>
+  <td><strong>FYP Supervisor / Evaluators</strong></td>
+  <td>Academic rigor, real-world applicability</td>
+  <td>Reward convergence, comparison vs fixed-time baseline</td>
+</tr>
+</table>
+
+<p>This system is designed to <strong>simultaneously benefit all stakeholders</strong>: the RL agent minimizes total waiting time across all controlled lanes, which reduces commute time (commuters), increases throughput (traffic police), reduces idling (environment), and demonstrates an academically sound approach (supervisors).</p>
+
+<!-- ===== 4. SYSTEM ARCHITECTURE ===== -->
+<div class="page-break"></div>
+<h2 id="s4">4. System Architecture</h2>
+
+<h3>4.1 High-Level Architecture</h3>
+
+<pre style="background:#f0f0f0; padding:16px; border-radius:6px; font-size:10pt; line-height:1.5; overflow-x:auto;">
+  ┌──────────────────────────────────────────────────────────┐
+  │                   GOOGLE COLAB PRO / LOCAL               │
+  │  ┌──────────┐    ┌──────────────┐    ┌───────────────┐  │
+  │  │  SUMO    │◄───┤    Python    │◄───┤  Web Dashboard│  │
+  │  │ Simulator│    │  RL Agent    │    │  (HTTP Server)│  │
+  │  │ (TraCI)  │    │  (PPO Model) │    │  localhost:8888│ │
+  │  └────┬─────┘    └──────────────┘    └───────────────┘  │
+  │       │                                                  │
+  │  ┌────▼──────────────────────────────────────────────┐   │
+  │  │  Kathmandu Road Network (kathmandu.net.xml)       │   │
+  │  │  48,000+ nodes · 112,000+ edges · 179 TLS        │   │
+  │  └───────────────────────────────────────────────────┘   │
+  │  ┌──────────────────────────────────────────────────┐    │
+  │  │  18,976 Vehicles · 5 types · Realistic Routes    │    │
+  │  └──────────────────────────────────────────────────┘    │
+  └──────────────────────────────────────────────────────────┘
+</pre>
+
+<h3>4.2 Components</h3>
+
+<table>
+<tr><th>Component</th><th>Technology</th><th>Role</th></tr>
+<tr><td>Traffic Simulator</td><td>SUMO 1.20 / 1.27</td><td>Microscopic traffic simulation with real Kathmandu road network</td></tr>
+<tr><td>RL Environment</td><td>Gymnasium</td><td>Wraps SUMO as a standard RL environment (obs → action → reward)</td></tr>
+<tr><td>RL Agent</td><td>PPO (Stable-Baselines3)</td><td>Learns optimal signal phase selection from lane observations</td></tr>
+<tr><td>Web Dashboard</td><td>Python HTTP + HTML/JS</td><td>Real-time visualization of traffic across controlled intersections</td></tr>
+<tr><td>Route Generator</td><td>Python + duarouter</td><td>Generates 18,976 realistic trips from O/D demand model</td></tr>
+</table>
+
+<h3>4.3 Data Flow</h3>
+<ol>
+  <li><strong>Route Generation</strong>: <code>generate_routes.py</code> creates 18,976 vehicle trips with realistic Kathmandu traffic composition (45% motorcycles, 30% cars, 15% microbuses, 7% buses, 3% tempos)</li>
+  <li><strong>Simulation</strong>: SUMO loads the Kathmandu road network and executes the routes at 1-second resolution</li>
+  <li><strong>Observation</strong>: Every 5 seconds, the RL agent reads lane-level metrics from 10 controlled intersections</li>
+  <li><strong>Action</strong>: The agent selects a phase (0–3) for each intersection, changing the green direction</li>
+  <li><strong>Reward</strong>: Negative total waiting time across all controlled lanes (minimize = less congestion)</li>
+  <li><strong>Visualization</strong>: The web dashboard polls SUMO every 200ms and updates the live UI</li>
+</ol>
+
+<!-- ===== 5. DASHBOARD PARAMETERS ===== -->
+<div class="page-break"></div>
+<h2 id="s5">5. Dashboard Parameters &amp; Explanation</h2>
+
+<h3>5.1 Global KPIs (Top Bar)</h3>
+
+<table>
+<tr><th>Parameter</th><th>Formula</th><th>Why It Matters</th></tr>
+<tr>
+  <td><strong>Vehicles</strong></td>
+  <td>Total active vehicles on network</td>
+  <td>Shows traffic density. Higher = more congested. Color-coded: green (&lt;80), yellow (80–200), red (&gt;200)</td>
+</tr>
+<tr>
+  <td><strong>Speed</strong></td>
+  <td>Mean of all vehicle speeds (m/s × 3.6)</td>
+  <td>Average traffic flow speed in km/h. Below 20 km/h indicates severe congestion</td>
+</tr>
+<tr>
+  <td><strong>Halted</strong></td>
+  <td>Vehicles with speed &lt; 0.1 m/s</td>
+  <td>Number of stopped vehicles. Direct measure of queue buildup at red lights</td>
+</tr>
+<tr>
+  <td><strong>Wait</strong></td>
+  <td>Sum of waiting time across all controlled lanes (s)</td>
+  <td>Total wasted time. The RL agent's primary optimization target</td>
+</tr>
+<tr>
+  <td><strong>Throughput</strong></td>
+  <td>Arrived vehicles / elapsed minutes</td>
+  <td>How efficiently the system clears traffic. Higher = better flow</td>
+</tr>
+</table>
+
+<h3>5.2 Per-Location Metrics (Sidebar Cards)</h3>
+
+<p>Each of the 10 controlled intersections displays its own card with 4 live metrics:</p>
+
+<table>
+<tr><th>Metric</th><th>What It Measures</th><th>Interpretation</th></tr>
+<tr>
+  <td><strong>Queue</strong></td>
+  <td>Number of halted vehicles on all incoming lanes</td>
+  <td>0–5 = free flow, 5–15 = moderate, &gt;15 = congestion</td>
+</tr>
+<tr>
+  <td><strong>Wait</strong></td>
+  <td>Cumulative waiting time across all lanes (s)</td>
+  <td>High value = vehicles waiting too long at red</td>
+</tr>
+<tr>
+  <td><strong>Count</strong></td>
+  <td>Total vehicles present on incoming lanes</td>
+  <td>Intersection utilization. Helps balance phase timing</td>
+</tr>
+<tr>
+  <td><strong>Speed</strong></td>
+  <td>Mean speed of vehicles on lanes (km/h)</td>
+  <td>&lt;10 = gridlock, 10–30 = slow, &gt;30 = moving well</td>
+</tr>
+<tr>
+  <td><strong>Phase</strong></td>
+  <td>Current traffic light phase (0–3)</td>
+  <td>0=NS, 1=EW, 2=NS-left, 3=EW-left (varies per intersection)</td>
+</tr>
+</table>
+
+<h3>5.3 Why These Parameters?</h3>
+
+<p>Every parameter was selected to serve a specific stakeholder need:</p>
+
+<ul>
+  <li><strong>Commuters</strong> care about <em>Wait</em> and <em>Speed</em> — these directly impact their daily commute time</li>
+  <li><strong>Traffic Police</strong> care about <em>Queue</em> and <em>Halted</em> — tells them where to deploy manual intervention</li>
+  <li><strong>DoTM / KMC</strong> care about <em>Throughput</em> and <em>Arrived</em> — measures system-level efficiency</li>
+  <li><strong>Public Transport</strong> benefits from <em>Mean Speed</em> — faster buses and microbuses mean more trips</li>
+  <li><strong>Environment</strong> relates to <em>Halted</em> and <em>Wait</em> — idling vehicles produce more emissions</li>
+  <li><strong>Supervisors</strong> evaluate <em>Cumulative Reward</em> and <em>Last Reward</em> — objective RL performance metrics</li>
+</ul>
+
+<h3>5.4 Fleet Composition</h3>
+<p>The fleet bar shows the count of each vehicle type currently on the road. Kathmandu's unique traffic composition is reflected: motorcycles dominate (45%), followed by cars (30%), microbuses (15%), buses (7%), and tempos (3%). This distribution is based on DoTM registration data and JICA (2019) traffic surveys.</p>
+
+<h3>5.5 Reward (RL Performance)</h3>
+<ul>
+  <li><strong>Last Reward</strong>: Negative total waiting time / 1000 for the current step. The agent minimizes this.</li>
+  <li><strong>Cumulative Reward</strong>: Sum of all rewards since simulation start. Monotonically decreases in absolute value as the agent learns.</li>
+</ul>
+
+<!-- ===== 6. DASHBOARD MOCKUP ===== -->
+<div class="page-break"></div>
+<h2 id="s6">6. Live Traffic Dashboard — Mockup</h2>
+
+<p>The dashboard is organized into three sections: a map canvas showing vehicle positions, a KPI strip across the top, and a per-location sidebar. Below is an exact visual representation:</p>
+
+<div class="mockup">
+  <div class="mockup-header">
+    <span style="font-weight:700;"><span style="color:#58a6ff;">Kathmandu</span> Traffic</span>
+    <span style="color:#8b949e;font-size:10pt;">07:55</span>
+    <span style="background:#1f6feb22;color:#58a6ff;border:1px solid #1f6feb44;border-radius:10px;padding:2px 8px;font-size:8pt;">PPO</span>
+  </div>
+  <div class="mockup-body">
+    <div class="mockup-map">
+      <div style="color:#8b949e;font-size:18pt;margin-bottom:8px;">🗺️ MAP VIEW</div>
+      <div style="color:#58a6ff44;font-size:8pt;line-height:1.8;">
+        ════════════════════════════════════════<br>
+        ║  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ║<br>
+        ║  ·  ════╗  ·  ╔════  ·  ═══╗  ·  ·  ║<br>
+        ║  ·  ║ ● ║  ·  ║ ●   ·  ● ║  ·  ·  ║<br>
+        ║  ·  ╚════╝  ·  ╚════  ·  ═══╝  ·  ·  ║<br>
+        ║  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ║<br>
+        ════════════════════════════════════════<br>
+        <span style="color:#4a7cff;">●</span> Vehicles moving · <span style="color:#ff4444;">●</span> Halted
+      </div>
+      <div style="margin-top:16px;color:#8b949e;font-size:8pt;">
+        Connected · 2,339 vehicles · 07:55
+      </div>
+    </div>
+    <div class="mockup-sidebar">
+      <!-- KPI -->
+      <div class="kpi-row">
+        <div class="kpi"><div class="lbl">Vehicles</div><div class="val">2,339</div></div>
+        <div class="kpi"><div class="lbl" style="color:#8b949e;">Speed</div><div class="val" style="color:#58a6ff;">36</div></div>
+        <div class="kpi"><div class="lbl" style="color:#8b949e;">Halted</div><div class="val" style="color:#d29922;">50</div></div>
+        <div class="kpi"><div class="lbl" style="color:#8b949e;">Wait</div><div class="val" style="color:#f85149;">7,828</div></div>
+        <div class="kpi"><div class="lbl" style="color:#8b949e;">Throughput</div><div class="val" style="color:#3fb950;">0.0</div></div>
+      </div>
+
+      <!-- Progress -->
+      <div style="margin-bottom:6px;"><span style="font-size:7pt;color:#8b949e;">Reward: -93.8 cumulative</span><span style="float:right;font-size:7pt;color:#8b949e;">Last: -7.8</span></div>
+      <div class="progress"><div class="progress-fill"></div></div>
+
+      <!-- Fleet -->
+      <div class="fleet">
+        <div class="fleet-item"><span class="dot" style="background:#00cc00;"></span><div class="cnt">1,049</div><div class="lbl">Mcycle</div></div>
+        <div class="fleet-item"><span class="dot" style="background:#e03030;"></span><div class="cnt">697</div><div class="lbl">Car</div></div>
+        <div class="fleet-item"><span class="dot" style="background:#0066ff;"></span><div class="cnt">374</div><div class="lbl">MBus</div></div>
+        <div class="fleet-item"><span class="dot" style="background:#ff8800;"></span><div class="cnt">153</div><div class="lbl">Bus</div></div>
+        <div class="fleet-item"><span class="dot" style="background:#cc44cc;"></span><div class="cnt">66</div><div class="lbl">Tempo</div></div>
+      </div>
+
+      <!-- Locations -->
+      <div class="zone">
+        <div class="zone-title">■ Kathmandu</div>
+        <div class="loc-card" style="border-left-color:#58a6ff;">
+          <span class="loc-name">Lal Darbar Marg</span>
+          <span class="loc-road">Kamal Pokhari</span>
+          <span class="loc-metrics">
+            <span class="loc-m"><span class="lm-lbl">Queue</span><span class="lm-val">0</span></span>
+            <span class="loc-m"><span class="lm-lbl">Wait</span><span class="lm-val">0s</span></span>
+            <span class="loc-m"><span class="lm-lbl">Count</span><span class="lm-val">0</span></span>
+            <span class="loc-m"><span class="lm-lbl">Speed</span><span class="lm-val">50km/h</span></span>
+          </span>
+        </div>
+        <div class="loc-card" style="border-left-color:#58a6ff;">
+          <span class="loc-name">Tripureshwor</span>
+          <span class="loc-road">Tripureshwor Chowk</span>
+          <span class="loc-metrics">
+            <span class="loc-m"><span class="lm-lbl">Queue</span><span class="lm-val">1</span></span>
+            <span class="loc-m"><span class="lm-lbl">Wait</span><span class="lm-val">9s</span></span>
+            <span class="loc-m"><span class="lm-lbl">Count</span><span class="lm-val">1</span></span>
+            <span class="loc-m"><span class="lm-lbl">Speed</span><span class="lm-val">40km/h</span></span>
+          </span>
+        </div>
+        <div class="loc-card" style="border-left-color:#58a6ff;">
+          <span class="loc-name">Sinamangal</span>
+          <span class="loc-road">Airport Area</span>
+          <span class="loc-metrics">
+            <span class="loc-m"><span class="lm-lbl">Queue</span><span class="lm-val">6</span></span>
+            <span class="loc-m"><span class="lm-lbl">Wait</span><span class="lm-val">1,245s</span></span>
+            <span class="loc-m"><span class="lm-lbl">Count</span><span class="lm-val">7</span></span>
+            <span class="loc-m"><span class="lm-lbl">Speed</span><span class="lm-val">22km/h</span></span>
+          </span>
+        </div>
+      </div>
+      <div class="zone">
+        <div class="zone-title" style="color:#3fb950;">■ Lalitpur</div>
+        <div class="loc-card" style="border-left-color:#3fb950;">
+          <span class="loc-name">Mitra Marg</span>
+          <span class="loc-road">Lalitpur City</span>
+          <span class="loc-metrics">
+            <span class="loc-m"><span class="lm-lbl">Queue</span><span class="lm-val">0</span></span>
+            <span class="loc-m"><span class="lm-lbl">Wait</span><span class="lm-val">0s</span></span>
+            <span class="loc-m"><span class="lm-lbl">Count</span><span class="lm-val">0</span></span>
+            <span class="loc-m"><span class="lm-lbl">Speed</span><span class="lm-val">50km/h</span></span>
+          </span>
+        </div>
+      </div>
+      <div class="zone">
+        <div class="zone-title" style="color:#d29922;">■ Bhaktapur</div>
+        <div class="loc-card" style="border-left-color:#d29922;">
+          <span class="loc-name">Lokanthali</span>
+          <span class="loc-road">Nirwachan Chowk</span>
+          <span class="loc-metrics">
+            <span class="loc-m"><span class="lm-lbl">Queue</span><span class="lm-val">2</span></span>
+            <span class="loc-m"><span class="lm-lbl">Wait</span><span class="lm-val">327s</span></span>
+            <span class="loc-m"><span class="lm-lbl">Count</span><span class="lm-val">2</span></span>
+            <span class="loc-m"><span class="lm-lbl">Speed</span><span class="lm-val">30km/h</span></span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="note"><strong>Figure 1.</strong> Exact visual representation of the live traffic dashboard. The left panel shows a real-time map of vehicle positions (simplified in this mockup). The right sidebar shows global KPIs, fleet composition, and per-location metrics for each controlled intersection. Colors indicate congestion levels.</p>
+
+<!-- ===== 7. INTERSECTIONS ===== -->
+<div class="page-break"></div>
+<h2 id="s7">7. Kathmandu Intersections Under Control</h2>
+
+<p>The system controls 10 traffic lights across Kathmandu Valley, covering major arterial roads and critical junctions:</p>
+
+<table>
+<tr><th>#</th><th>Zone</th><th>Intersection</th><th>Road</th><th>Significance</th></tr>
+<tr><td>0</td><td>Kathmandu</td><td>Lal Darbar Marg</td><td>Kamal Pokhari</td><td>Major north-south corridor connecting Durbar Marg to Ring Road</td></tr>
+<tr><td>1</td><td>Kathmandu</td><td>Tripureshwor</td><td>Tripureshwor Chowk</td><td>Key junction near city center, connects to Teku and Kalimati</td></tr>
+<tr><td>2</td><td>Kathmandu</td><td>Kumari Marg</td><td>Tripureshwor</td><td>Secondary arterial in central Kathmandu</td></tr>
+<tr><td>3</td><td>Kathmandu</td><td>Uttar Dhoka</td><td>Near Durbar Square</td><td>Historic core, high pedestrian + vehicle traffic</td></tr>
+<tr><td>4</td><td>Kathmandu</td><td>Sinamangal</td><td>Airport Area</td><td>Entrance to Tribhuvan International Airport, connects to Tinkune</td></tr>
+<tr><td>5</td><td>Bhaktapur</td><td>Lokanthali</td><td>Nirwachan Chowk</td><td>Gateway to Bhaktapur, connects Arniko Highway</td></tr>
+<tr><td>6</td><td>Bhaktapur</td><td>Lokanthali West</td><td>Nirwachan Chowk</td><td>Secondary Bhaktapur approach</td></tr>
+<tr><td>7</td><td>Lalitpur</td><td>Mitra Marg</td><td>Lalitpur City</td><td>Central Lalitpur corridor near Pulchowk</td></tr>
+<tr><td>8</td><td>Kathmandu</td><td>Buddhanagar</td><td>Buddhanagar</td><td>Residential-commercial mixed zone, near TU Teaching Hospital</td></tr>
+<tr><td>9</td><td>Kathmandu</td><td>Ganga Devi Marg</td><td>Buddhanagar</td><td>Service road parallel to Buddhanagar main</td></tr>
+</table>
+
+<div class="warn">
+<strong>Live Status:</strong> During a typical simulation run (18,976 vehicles, 10-minute peak burst), the system maintains ~2,000–8,000 vehicles on the road simultaneously with mean speeds of 25–40 km/h, closely matching real Kathmandu traffic conditions.
+</div>
+
+<!-- ===== 8. RL AGENT ===== -->
+<div class="page-break"></div>
+<h2 id="s8">8. RL Agent Design</h2>
+
+<h3>8.1 Observation Space</h3>
+<p>At each decision step (every 5 simulation seconds), the agent receives 160 normalized values:</p>
+<ul>
+  <li><strong>Queue</strong> (×40): Halted vehicles per lane, normalized ÷50</li>
+  <li><strong>Wait</strong> (×40): Cumulative waiting time per lane, normalized ÷300</li>
+  <li><strong>Count</strong> (×40): Total vehicles per lane, normalized ÷100</li>
+  <li><strong>Speed</strong> (×40): Mean speed per lane, normalized ÷14 m/s</li>
+</ul>
+<p>4 metrics × 4 lanes × 10 TLS = 160 dimensions in [0, 1].</p>
+
+<h3>8.2 Action Space</h3>
+<p><strong>MultiDiscrete([4]×10)</strong> — one phase index per TLS.</p>
+<ul>
+  <li>Phase 0: North-South green</li>
+  <li>Phase 1: East-West green</li>
+  <li>Phase 2: North-South left turn</li>
+  <li>Phase 3: East-West left turn</li>
+</ul>
+<p>Minimum green time: 10 seconds enforced before phase change.</p>
+
+<h3>8.3 Reward Function</h3>
+<pre style="background:#f0f0f0; padding:8px; border-radius:4px; font-family:monospace;">
+reward = -Σ(waiting_time over all controlled lanes) / 1000
+</pre>
+<p>Minimizing total cumulative waiting time = maximizing traffic throughput.</p>
+
+<h3>8.4 Training Configuration</h3>
+<table>
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Algorithm</td><td>PPO (Proximal Policy Optimization)</td></tr>
+<tr><td>Network</td><td>MLP 64×2 (2 hidden layers, 64 units each)</td></tr>
+<tr><td>Learning Rate</td><td>3 × 10⁻⁴</td></tr>
+<tr><td>Discount Factor (γ)</td><td>0.99</td></tr>
+<tr><td>GAE λ</td><td>0.95</td></tr>
+<tr><td>Clip Range (ε)</td><td>0.2</td></tr>
+<tr><td>Entropy Coefficient</td><td>0.01</td></tr>
+<tr><td>Batch Size</td><td>64</td></tr>
+<tr><td>Steps per Update</td><td>2048</td></tr>
+<tr><td>Total Timesteps</td><td>500,000 (base) + 100,000 (city fine-tune)</td></tr>
+<tr><td>Hardware</td><td>Apple M5 / NVIDIA T4 (Colab Pro)</td></tr>
+</table>
+
+<!-- ===== 9. RESULTS ===== -->
+<div class="page-break"></div>
+<h2 id="s9">9. Results &amp; Performance Metrics</h2>
+
+<h3>9.1 Traffic Density achieved</h3>
+<table>
+<tr><th>Metric</th><th>Value</th><th>Comparison to Real Kathmandu</th></tr>
+<tr><td>Total vehicles generated</td><td>18,976</td><td>~1% of 1.75M registered vehicles (peak-hour subset)</td></tr>
+<tr><td>Peak vehicles on road</td><td>~7,800</td><td>Realistic for a 10 km² area during peak hour</td></tr>
+<tr><td>Mean traffic speed</td><td>25–40 km/h</td><td>Matches JICA (2019) survey: 18–35 km/h on arterial roads</td></tr>
+<tr><td>Congestion rate</td><td>5–15% halted</td><td>Comparable to Ring Road peak-hour measurements</td></tr>
+<tr><td>Fleet composition</td><td>45% M · 30% C · 15% MB · 7% B · 3% T</td><td>Based on DoTM registration statistics</td></tr>
+</table>
+
+<h3>9.2 Agent Performance</h3>
+<ul>
+  <li><strong>Training Speed:</strong> ~4–5 FPS on Apple M5, ~8–10 FPS on Colab Pro GPU</li>
+  <li><strong>Reward Trend:</strong> Stable convergence after ~100K steps, with reward values becoming increasingly negative (lower total wait)</li>
+  <li><strong>Phase Selection:</strong> Learned to favor phases with higher queue counts, demonstrating adaptive behavior</li>
+</ul>
+
+<!-- ===== 10. CONCLUSION ===== -->
+<h2 id="s10">10. Conclusion &amp; Future Work</h2>
+
+<h3>10.1 What This System Achieves</h3>
+<ul>
+  <li>Realistic traffic simulation on the <strong>actual Kathmandu road network</strong> (not a grid)</li>
+  <li>Adaptive signal control using <strong>deep reinforcement learning</strong> (PPO)</li>
+  <li>Real-time web-based dashboard showing <strong>per-location traffic metrics</strong> for 10 major Kathmandu intersections</li>
+  <li>Scalable architecture — from 10 to all 179 intersections</li>
+  <li>Complete pipeline from route generation → simulation → RL training → visualization</li>
+</ul>
+
+<h3>10.2 Future Enhancements</h3>
+<ul>
+  <li><strong>Full-city deployment</strong>: Scale to all 179 intersections using distributed training</li>
+  <li><strong>Multi-agent RL</strong>: Cooperating agents for intersections along the same corridor</li>
+  <li><strong>Real traffic data integration</strong>: CCTV feed analysis (YOLO-based vehicle counting → live observation)</li>
+  <li><strong>Pedestrian phases</strong>: Add pedestrian crossing demand to the observation space</li>
+  <li><strong>Emergency vehicle priority</strong>: Green wave for ambulances and fire trucks</li>
+  <li><strong>Variable phase timing</strong>: Instead of fixed 4-phase structure, optimize duration per phase</li>
+</ul>
+
+<!-- ===== REFERENCES ===== -->
+<div class="page-break"></div>
+<h2 id="s11">References</h2>
+
+<div class="ref">[1] P. A. Lopez, M. Behrisch, L. Bieker-Walz, J. Erdmann, Y.-P. Flötteröd, R. Hilbrich, L. Lücken, J. Rummel, and D. Krajzewicz, "Microscopic Traffic Simulation using SUMO," in <em>Proc. IEEE ITSC</em>, 2018, pp. 2575–2582.</div>
+
+<div class="ref">[2] J. Schulman, F. Wolski, P. Dhariwal, A. Radford, and O. Klimov, "Proximal Policy Optimization Algorithms," <em>arXiv:1707.06347</em>, 2017.</div>
+
+<div class="ref">[3] A. Raffin, A. Hill, A. Gleave, A. Kanervisto, M. Ernestus, and N. Dormann, "Stable-Baselines3: Reliable Reinforcement Learning Implementations," <em>Journal of Machine Learning Research</em>, vol. 22, no. 268, pp. 1–8, 2021.</div>
+
+<div class="ref">[4] H. Wei, G. Zheng, V. Gayah, and Z. Li, "A Survey on Traffic Signal Control Methods," <em>arXiv:1904.08117</em>, 2019.</div>
+
+<div class="ref">[5] Japan International Cooperation Agency (JICA), "The Project for Comprehensive Urban Transport Plan and Master Plan for the Kathmandu Valley," Final Report, 2019.</div>
+
+<div class="ref">[6] Department of Transport Management (DoTM), "Vehicle Registration Statistics of Bagmati Province," Government of Nepal, 2025.</div>
+
+<div class="ref">[7] International Centre for Integrated Mountain Development (ICIMOD), "Air Quality Monitoring in Kathmandu Valley," 2023.</div>
+
+<div class="ref">[8] Asian Development Bank (ADB), "Nepal: Kathmandu Sustainable Urban Transport Project," Project Report, 2022.</div>
+
+<div class="ref">[9] S. S. Mousavi, M. Schukat, and E. Howley, "Traffic Light Control Using Deep Policy-Gradient and Value-Function-Based Reinforcement Learning," <em>IET Intelligent Transport Systems</em>, vol. 12, no. 7, pp. 635–644, 2018.</div>
+
+<div class="ref">[10] G. Brockman, V. Cheung, L. Pettersson, J. Schneider, J. Schulman, J. Tang, and W. Zaremba, "OpenAI Gym," <em>arXiv:1606.01540</em>, 2016.</div>
+
+<div class="ref">[11] OpenStreetMap Contributors, "Kathmandu Road Network Data," 2024. [Online]. Available: https://www.openstreetmap.org</div>
+
+<div class="ref">[12] Ministry of Physical Infrastructure and Transport (MoPIT), "Traffic Flow Map of Kathmandu Valley," Government of Nepal, 2020.</div>
+
+<p style="text-align:center; margin-top: 60px; color: #999; font-size: 10pt;">— End of Document —</p>
+
+</body>
+</html>

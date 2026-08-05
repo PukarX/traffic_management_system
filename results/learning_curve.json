@@ -1,0 +1,50 @@
+[
+  {
+    "checkpoint": "ppo_kathmandu_100000_steps.zip",
+    "timesteps": 100000,
+    "mean_reward": -471.58333333333326,
+    "std_reward": 4.8033659263293185,
+    "mean_served": 430.6666666666667,
+    "steps_eval": 200
+  },
+  {
+    "checkpoint": "ppo_kathmandu_200000_steps.zip",
+    "timesteps": 200000,
+    "mean_reward": -467.33533333333344,
+    "std_reward": 7.698056305905215,
+    "mean_served": 443.0,
+    "steps_eval": 200
+  },
+  {
+    "checkpoint": "ppo_kathmandu_300000_steps.zip",
+    "timesteps": 300000,
+    "mean_reward": -508.7526666666666,
+    "std_reward": 19.504053293838297,
+    "mean_served": 440.6666666666667,
+    "steps_eval": 200
+  },
+  {
+    "checkpoint": "ppo_kathmandu_400000_steps.zip",
+    "timesteps": 400000,
+    "mean_reward": -477.39366666666655,
+    "std_reward": 3.5745013016580813,
+    "mean_served": 445.0,
+    "steps_eval": 200
+  },
+  {
+    "checkpoint": "ppo_kathmandu_500000_steps.zip",
+    "timesteps": 500000,
+    "mean_reward": -496.403,
+    "std_reward": 18.909508084558823,
+    "mean_served": 432.6666666666667,
+    "steps_eval": 200
+  },
+  {
+    "checkpoint": "ppo_kathmandu_parallel_final.zip",
+    "timesteps": null,
+    "mean_reward": -469.8513333333333,
+    "std_reward": 23.222780831665126,
+    "mean_served": 445.0,
+    "steps_eval": 200
+  }
+]

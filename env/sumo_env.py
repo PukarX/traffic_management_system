@@ -1,0 +1,279 @@
+import os
+import sys
+import time
+from collections import deque
+
+import gymnasium as gym
+import numpy as np
+import traci
+from traci import constants as _C
+import sumolib
+
+SUMO_HOME = os.environ.get("SUMO_HOME", "")
+if not SUMO_HOME:
+    try:
+        import eclipse_sumo
+        SUMO_HOME = eclipse_sumo.SUMO_HOME
+    except ImportError:
+        SUMO_HOME = os.path.join(os.path.dirname(traci.__file__), os.pardir)
+    SUMO_HOME = os.path.abspath(SUMO_HOME)
+    os.environ["SUMO_HOME"] = SUMO_HOME
+
+NET_FILE = os.path.join(os.path.dirname(__file__), "../data/kathmandu.net.xml")
+ROUTE_FILE = os.path.join(os.path.dirname(__file__), "../data/kathmandu.rou.xml")
+CONFIG_FILE = os.path.join(os.path.dirname(__file__), "../data/kathmandu.sumocfg")
+
+# Legacy set (scattered across the city; NOT road-connected -> no spatial
+# message passing). Kept for back-compat / ablation only.
+CITY_TLS = [
+    'cluster_10220974258_10220974259_10961297108',  # Lal Darbar Marg / Kamal Pokhari
+    'cluster_10687893234_8901278187',                # Tripureshwor
+    'cluster_10870291012_3488685390',                # Kumari Marg / Tripureshwor
+    'cluster_10877670844_10960928355_10960928356',   # Uttar Dhoka / Durbar Square area
+    'cluster_11762568850_2516770472',                # Sinamangal (airport area)
+    'cluster_1791496023_2169463880',                 # Nirwachan Chowk / Lokanthali (Bhaktapur)
+    'cluster_1791496040_2169477231',                 # Lokanthali (Bhaktapur)
+    'cluster_1835496556_2334339664_3489002112',      # Mitra Marg (Lalitpur)
+    'cluster_1835496746_6695085533',                 # Buddhanagar
+    'cluster_1835496817_3493974276_6441599049',      # Ganga Devi Marg / Buddhanagar
+]
+
+# Primary control set: a road-CONNECTED urban corridor (12 signals, single
+# connected component via SUMO roads, ~2.2 x 0.76 km). Every signal has 8-11
+# road-neighbours inside the set -> meaningful spatial structure for the TGNN.
+CORRIDOR_TLS = [
+    '1825190201',
+    '2168884088',
+    '2168897190',
+    '3486910243',
+    '360715515',
+    '6989026426',
+    '7653770767',
+    'cluster_10979986426_8651544309',
+    'cluster_2168884076_360715521_5310844689',
+    'cluster_2177065942_2177065949',
+    'cluster_2177065994_2177065996',
+    'cluster_3499457560_9078305977',
+]
+
+DELTA_TIME = 5      # seconds per action step
+MIN_GREEN = 10      # minimum green time in seconds
+MAX_STEPS = 600     # 3000 sim-s; keeps episodes non-empty per Stage 0 diag (4 seeds)
+
+# --- TGNN observation layout ----------------------------------------------
+# Each lane-group node carries LANE_FEATS per-lane quantities plus PHASE_FEATS
+# TLS-level quantities (repeated per node). A HISTORY_STEPS-long rolling buffer
+# is flattened into the observation so the (stateless) SB3 policy sees temporal
+# context; the per-TLS green-phase validity mask is appended at the tail.
+HISTORY_STEPS = 10
+LANE_FEATS = 6       # queue, wait, count, speed, occupancy, freespeed_ratio
+PHASE_FEATS = 6      # phase one-hot (4) + elapsed_green + is_green
+FEATS_PER_NODE = LANE_FEATS + PHASE_FEATS
+N_PHASES = 4
+
+_QUEUE_MAX, _WAIT_MAX, _COUNT_MAX, _SPEED_MAX, _ELAPSED_MAX = 50.0, 300.0, 100.0, 14.0, 120.0
+
+_LANE_SUB_VARS = [
+    _C.LAST_STEP_VEHICLE_HALTING_NUMBER,
+    _C.VAR_WAITING_TIME,
+    _C.LAST_STEP_VEHICLE_NUMBER,
+    _C.LAST_STEP_MEAN_SPEED,
+]
+
+
+class KathmanduTrafficEnv(gym.Env):
+    metadata = {"render_modes": ["human"]}
+
+    def __init__(self, tls_ids=None, render_mode=None, use_gui=False, port=8813,
+                 max_steps=None):
+        super().__init__()
+        self.use_gui = use_gui
+        self.render_mode = render_mode
+        self.port = port
+        self.max_steps = max_steps or MAX_STEPS
+
+        # Load network to get traffic light info
+        net = sumolib.net.readNet(NET_FILE)
+        # Use the connected corridor by default
+        self.tls_ids = list(tls_ids) if tls_ids else list(CORRIDOR_TLS)
+        self.n_tls = len(self.tls_ids)
+        self.n_phases = N_PHASES
+        self.lanes_per_tls = 4
+        self.n_nodes = self.n_tls * self.lanes_per_tls
+
+        hist_size = HISTORY_STEPS * self.n_nodes * FEATS_PER_NODE
+        mask_size = self.n_tls * self.n_phases
+        self.observation_space = gym.spaces.Box(
+            low=0.0, high=1.0, shape=(hist_size + mask_size,), dtype=np.float32
+        )
+        # Action: phase index for each TLS (invalid yellow/all-red phases are
+        # masked out in step() via the green-phase guard).
+        self.action_space = gym.spaces.MultiDiscrete([self.n_phases] * self.n_tls)
+
+        self.step_count = 0
+        self.current_phase_duration = {tls: 0 for tls in self.tls_ids}
+        self._green_phases = {}
+        self._history = deque(maxlen=HISTORY_STEPS)
+
+    def _subscribe(self):
+        self._lanes_by_tls = {}
+        self._obs_lanes = {}
+        for tls_id in self.tls_ids:
+            if tls_id in traci.trafficlight.getIDList():
+                lanes = list(dict.fromkeys(traci.trafficlight.getControlledLanes(tls_id)))
+                self._lanes_by_tls[tls_id] = lanes
+                self._obs_lanes[tls_id] = lanes[:self.lanes_per_tls]
+                prog = traci.trafficlight.getAllProgramLogics(tls_id)[0]
+                self._green_phases[tls_id] = {
+                    i for i, p in enumerate(prog.phases)
+                    if any(c in "gG" for c in getattr(p, "state", ""))
+                }
+        for lanes in self._lanes_by_tls.values():
+            for lane in lanes:
+                traci.lane.subscribe(lane, _LANE_SUB_VARS)
+        for tls_id in self._lanes_by_tls:
+            traci.trafficlight.subscribe(tls_id, [_C.TL_CURRENT_PHASE])
+        self._phase = {
+            tls_id: traci.trafficlight.getPhase(tls_id)
+            for tls_id in self._lanes_by_tls
+        }
+
+    def reset(self, seed=None, options=None):
+        super().reset(seed=seed)
+        try:
+            if traci.isLoaded():
+                traci.close()
+        except:
+            pass
+        # Small delay to let port free
+        time.sleep(0.5)
+
+        binary = "sumo-gui" if self.use_gui else "sumo"
+        sumo_cmd = [
+            binary,
+            "--net-file", NET_FILE,
+            "--route-files", ROUTE_FILE,
+            "--begin", "0",
+            "--end", "100000",
+            "--step-length", "1",
+            "--ignore-route-errors", "true",
+            "--time-to-teleport", "-1",
+            "--waiting-time-memory", "1000",
+            "--no-step-log",
+            "--no-warnings", "true",
+            "--seed", str(seed or 42),
+        ]
+        traci.start(sumo_cmd, port=self.port)
+        self._subscribe()
+        self.step_count = 0
+        self.current_phase_duration = {tls: 0 for tls in self.tls_ids}
+
+        frame = self._get_frame()
+        self._history.clear()
+        for _ in range(HISTORY_STEPS):
+            self._history.append(frame)
+        return self._get_obs(), {}
+
+    def step(self, action):
+        # Handle both (n_tls,) and (1, n_tls) action shapes from VecEnv
+        if isinstance(action, np.ndarray) and action.ndim == 2:
+            action = action[0]  # Remove batch dimension
+
+        # Apply phase actions (enforce min green AND only allow green phases)
+        for i, tls_id in enumerate(self.tls_ids):
+            if tls_id not in self._lanes_by_tls:
+                continue
+            desired_phase = int(action[i])
+            green = self._green_phases.get(tls_id, set(range(self.n_phases)))
+            sub = traci.trafficlight.getSubscriptionResults(tls_id)
+            current_phase = int(sub.get(_C.TL_CURRENT_PHASE, self._phase[tls_id]))
+            duration = self.current_phase_duration[tls_id]
+
+            if (desired_phase in green and desired_phase != current_phase
+                    and duration >= MIN_GREEN):
+                traci.trafficlight.setPhase(tls_id, desired_phase)
+                self._phase[tls_id] = desired_phase
+                self.current_phase_duration[tls_id] = 0
+            else:
+                # invalid phase (yellow/all-red) or min-green not met: stay put
+                self.current_phase_duration[tls_id] += DELTA_TIME
+
+        # Advance simulation
+        for _ in range(DELTA_TIME):
+            traci.simulationStep()
+        self.step_count += 1
+        self._history.append(self._get_frame())
+
+        obs = self._get_obs()
+        reward = self._get_reward()
+        terminated = self.step_count >= MAX_STEPS
+        truncated = False
+        info = {"step": self.step_count, "reward": reward}
+        return obs, reward, terminated, truncated, info
+
+    def _get_frame(self):
+        """One observation frame: N * FEATS_PER_NODE floats.
+
+        Per lane-group node: [queue, wait, count, speed, occupancy,
+        freespeed_ratio] (per lane) + [phase one-hot (4), elapsed_green,
+        is_green] (per TLS, repeated across the TLS's nodes).
+        """
+        obs = []
+        for tls_id in self.tls_ids:
+            phase = self._phase.get(tls_id, 0)
+            elapsed = min(self.current_phase_duration[tls_id] / _ELAPSED_MAX, 1.0)
+            green = self._green_phases.get(tls_id, set())
+            is_green = 1.0 if phase in green else 0.0
+            ph = np.zeros(self.n_phases, dtype=np.float32)
+            if 0 <= phase < self.n_phases:
+                ph[phase] = 1.0
+
+            lane_feats = []
+            for lane in self._obs_lanes.get(tls_id, []):
+                speed_raw = traci.lane.getLastStepMeanSpeed(lane)
+                max_speed = traci.lane.getMaxSpeed(lane)
+                freespeed_ratio = min(speed_raw / max_speed, 1.0) if max_speed > 0 else 0.0
+                lane_feats.extend([
+                    min(traci.lane.getLastStepHaltingNumber(lane) / _QUEUE_MAX, 1.0),
+                    min(traci.lane.getWaitingTime(lane) / _WAIT_MAX, 1.0),
+                    min(traci.lane.getLastStepVehicleNumber(lane) / _COUNT_MAX, 1.0),
+                    min(speed_raw / _SPEED_MAX, 1.0),
+                    min(traci.lane.getLastStepOccupancy(lane), 1.0),
+                    freespeed_ratio,
+                ])
+            while len(lane_feats) < self.lanes_per_tls * LANE_FEATS:
+                lane_feats.extend([0.0] * LANE_FEATS)
+
+            for k in range(self.lanes_per_tls):
+                obs.extend(lane_feats[k * LANE_FEATS:(k + 1) * LANE_FEATS])
+                obs.extend(ph)
+                obs.append(elapsed)
+                obs.append(is_green)
+
+        return np.asarray(obs, dtype=np.float32)
+
+    def _get_obs(self):
+        """History buffer (T x N x F) flattened, plus the green-phase mask."""
+        hist = np.concatenate([np.asarray(f, dtype=np.float32) for f in self._history])
+        mask = np.zeros(self.n_tls * self.n_phases, dtype=np.float32)
+        for i, tls_id in enumerate(self.tls_ids):
+            green = self._green_phases.get(tls_id, set())
+            for p in range(self.n_phases):
+                mask[i * self.n_phases + p] = 1.0 if p in green else 0.0
+        return np.concatenate([hist, mask])
+
+    # Kept for back-compat with legacy callers.
+    def _get_obs_direct(self):
+        return self._get_frame()
+
+    def _get_reward(self):
+        total_wait = 0.0
+        for tls_id in self._lanes_by_tls:
+            for lane in set(self._lanes_by_tls[tls_id]):
+                r = traci.lane.getSubscriptionResults(lane)
+                total_wait += r.get(_C.VAR_WAITING_TIME, 0.0)
+        return -total_wait / 1000.0
+
+    def close(self):
+        if traci.isLoaded():
+            traci.close()
