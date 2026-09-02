@@ -16,7 +16,7 @@ from functools import partial
 import numpy as np
 import torch
 from stable_baselines3 import PPO
-from stable_baselines3.common.callbacks import CheckpointCallback
+from stable_baselines3.common.callbacks import BaseCallback, CheckpointCallback
 from stable_baselines3.common.env_util import SubprocVecEnv
 from stable_baselines3.common.monitor import Monitor
 
@@ -35,10 +35,10 @@ CLIP_RANGE = 0.2
 ENT_COEF = 0.01
 
 
-def make_env(rank, base_port, monitor_dir):
+def make_env(rank, base_port, monitor_dir, route_file=None):
     def _init():
         os.makedirs(monitor_dir, exist_ok=True)
-        env = KathmanduTrafficEnv(port=base_port + rank)
+        env = KathmanduTrafficEnv(port=base_port + rank, route_file=route_file)
         return Monitor(env, os.path.join(monitor_dir, f"rank_{rank}"))
     return _init
 
@@ -77,6 +77,43 @@ def build_model(vec_env, resume=None, device="auto", n_steps=N_STEPS,
     return model, False
 
 
+class TimeLimitCallback(BaseCallback):
+    """Stop learning cleanly at a wall-clock deadline, saving a resumable checkpoint.
+
+    The checkpoint uses the same ``ppo_kathmandu_{steps}_steps`` naming as
+    CheckpointCallback so the notebook's auto-resume picks it up on the next
+    sitting. Works for chunked training across sessions (local <-> Colab).
+    """
+
+    def __init__(self, time_limit: float, save_path: str,
+                 name_prefix: str = "ppo_kathmandu", verbose: int = 0):
+        super().__init__(verbose=verbose)
+        self.time_limit = float(time_limit)
+        self.save_path = save_path
+        self.name_prefix = name_prefix
+        self.t0 = None
+
+    def _on_step(self):
+        return True
+
+    def _on_training_start(self):
+        self.t0 = time.time()
+
+    def _on_rollout_end(self):
+        elapsed = time.time() - self.t0
+        if elapsed < self.time_limit:
+            return True
+        step = self.model.num_timesteps
+        path = os.path.join(self.save_path, f"{self.name_prefix}_{step}_steps")
+        self.model.save(path)
+        if self.verbose:
+            print(
+                f"\n[time-limit] reached {elapsed:.0f}s >= {self.time_limit:.0f}s; "
+                f"checkpoint saved: {path}. Stopping cleanly - resume next sitting."
+            )
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-workers", type=int, default=12)
@@ -84,6 +121,9 @@ def main():
     ap.add_argument("--base-port", type=int, default=8813)
     ap.add_argument("--total-timesteps", type=int, default=500_000)
     ap.add_argument("--save-freq", type=int, default=10_000)
+    ap.add_argument("--time-limit", type=float, default=None,
+                    help="wall-clock budget in seconds; stops at a rollout boundary "
+                         "and saves a resumable checkpoint (for chunked training)")
     ap.add_argument("--save-dir", default=os.path.join(ROOT, "results/models"))
     ap.add_argument("--monitor-dir", default=os.path.join(ROOT, "results/monitors"))
     ap.add_argument("--tensorboard-log", default=os.path.join(ROOT, "results/tensorboard"))
@@ -137,11 +177,16 @@ def main():
         name_prefix="ppo_kathmandu",
         verbose=1,
     )
+    callbacks = [cb]
+    if args.time_limit:
+        callbacks.append(
+            TimeLimitCallback(args.time_limit, args.save_dir, verbose=1)
+        )
 
     t0 = time.time()
     model.learn(
         total_timesteps=remaining,
-        callback=cb,
+        callback=callbacks,
         reset_num_timesteps=not resumed,
         tb_log_name=f"PPO_parallel_{args.n_workers}w",
         progress_bar=True,

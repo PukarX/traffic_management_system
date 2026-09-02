@@ -1,0 +1,54 @@
+{
+  "rl_stoch": {
+    "policy": "RL_stoch",
+    "total_steps": 3600,
+    "n_stall_starts": 18,
+    "n_never_resolved": 2,
+    "first_stall_time": "04:35",
+    "first_stall_junc": 7,
+    "snap_step600": {
+      "speed_kph": 45.99,
+      "halted": 12,
+      "wait": 2723.0,
+      "arrived_cum": 149
+    },
+    "snap_step3600": {
+      "speed_kph": 48.39,
+      "halted": 18,
+      "wait": 42349.0,
+      "arrived_cum": 964
+    },
+    "snap_final": {
+      "speed_kph": 48.39,
+      "halted": 18,
+      "wait": 42349.0,
+      "arrived_cum": 964
+    }
+  },
+  "fixed_timer": {
+    "policy": "fixed_timer",
+    "total_steps": 3600,
+    "n_stall_starts": 19,
+    "n_never_resolved": 0,
+    "first_stall_time": "04:05",
+    "first_stall_junc": 7,
+    "snap_step600": {
+      "speed_kph": 44.03,
+      "halted": 22,
+      "wait": 549.0,
+      "arrived_cum": 174
+    },
+    "snap_step3600": {
+      "speed_kph": 50.0,
+      "halted": 0,
+      "wait": 0.0,
+      "arrived_cum": 1117
+    },
+    "snap_final": {
+      "speed_kph": 50.0,
+      "halted": 0,
+      "wait": 0.0,
+      "arrived_cum": 1117
+    }
+  }
+}

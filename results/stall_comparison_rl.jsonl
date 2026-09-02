@@ -1,0 +1,36 @@
+{"junction_idx": 7, "event": "stall_start", "sim_time": "04:35", "sim_step": 55, "wait_at_start": 200.0, "queue_at_start": 5}
+{"junction_idx": 10, "event": "stall_start", "sim_time": "05:50", "sim_step": 70, "wait_at_start": 201.0, "queue_at_start": 1}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "06:00", "sim_step": 72, "duration_steps": 17, "duration_s": 85, "wait_at_end": 633.0, "queue_at_end": 6}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "06:15", "sim_step": 75, "wait_at_start": 723.0, "queue_at_start": 6}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "07:15", "sim_step": 87, "duration_steps": 12, "duration_s": 60, "wait_at_end": 1083.0, "queue_at_end": 6}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "07:35", "sim_step": 91, "wait_at_start": 1203.0, "queue_at_start": 6}
+{"junction_idx": 5, "event": "stall_start", "sim_time": "09:30", "sim_step": 114, "wait_at_start": 236.0, "queue_at_start": 11}
+{"junction_idx": 5, "event": "stall_end", "sim_time": "09:35", "sim_step": 115, "duration_steps": 1, "duration_s": 5, "wait_at_end": 71.0, "queue_at_end": 3}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "09:45", "sim_step": 117, "duration_steps": 26, "duration_s": 130, "wait_at_end": 2193.0, "queue_at_end": 11}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "10:05", "sim_step": 121, "wait_at_start": 2274.0, "queue_at_start": 11}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "10:35", "sim_step": 127, "duration_steps": 6, "duration_s": 30, "wait_at_end": 2514.0, "queue_at_end": 10}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "10:50", "sim_step": 130, "wait_at_start": 2674.0, "queue_at_start": 16}
+{"junction_idx": 2, "event": "stall_start", "sim_time": "11:45", "sim_step": 141, "wait_at_start": 213.0, "queue_at_start": 8}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "12:00", "sim_step": 144, "duration_steps": 14, "duration_s": 70, "wait_at_end": 3350.0, "queue_at_end": 12}
+{"junction_idx": 2, "event": "stall_end", "sim_time": "12:20", "sim_step": 148, "duration_steps": 7, "duration_s": 35, "wait_at_end": 0.0, "queue_at_end": 0}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "12:20", "sim_step": 148, "wait_at_start": 3564.0, "queue_at_start": 11}
+{"junction_idx": 5, "event": "stall_start", "sim_time": "12:35", "sim_step": 151, "wait_at_start": 207.0, "queue_at_start": 7}
+{"junction_idx": 5, "event": "stall_end", "sim_time": "12:50", "sim_step": 154, "duration_steps": 3, "duration_s": 15, "wait_at_end": 38.0, "queue_at_end": 1}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "14:25", "sim_step": 173, "duration_steps": 25, "duration_s": 125, "wait_at_end": 5059.0, "queue_at_end": 13}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "14:30", "sim_step": 174, "wait_at_start": 5124.0, "queue_at_start": 13}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "15:45", "sim_step": 189, "duration_steps": 15, "duration_s": 75, "wait_at_end": 6148.0, "queue_at_end": 14}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "16:05", "sim_step": 193, "wait_at_start": 6429.0, "queue_at_start": 15}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "16:40", "sim_step": 200, "duration_steps": 7, "duration_s": 35, "wait_at_end": 6763.0, "queue_at_end": 13}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "16:45", "sim_step": 201, "wait_at_start": 6828.0, "queue_at_start": 13}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "16:50", "sim_step": 202, "duration_steps": 1, "duration_s": 5, "wait_at_end": 6893.0, "queue_at_end": 13}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "16:55", "sim_step": 203, "wait_at_start": 6958.0, "queue_at_start": 13}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "17:45", "sim_step": 213, "duration_steps": 10, "duration_s": 50, "wait_at_end": 7608.0, "queue_at_end": 13}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "18:05", "sim_step": 217, "wait_at_start": 7868.0, "queue_at_start": 13}
+{"junction_idx": 1, "event": "stall_start", "sim_time": "19:25", "sim_step": 233, "wait_at_start": 209.0, "queue_at_start": 3}
+{"junction_idx": 1, "event": "stall_end", "sim_time": "20:15", "sim_step": 243, "duration_steps": 10, "duration_s": 50, "wait_at_end": 0.0, "queue_at_end": 0}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "20:30", "sim_step": 246, "duration_steps": 29, "duration_s": 145, "wait_at_end": 9823.0, "queue_at_end": 14}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "20:35", "sim_step": 247, "wait_at_start": 9898.0, "queue_at_start": 15}
+{"junction_idx": 7, "event": "stall_end", "sim_time": "28:15", "sim_step": 339, "duration_steps": 92, "duration_s": 460, "wait_at_end": 16719.0, "queue_at_end": 15}
+{"junction_idx": 7, "event": "stall_start", "sim_time": "28:25", "sim_step": 341, "wait_at_start": 16869.0, "queue_at_start": 15}
+{"junction_idx": 7, "event": "stall_end_of_run", "sim_step": 3600, "duration_steps": 3259, "duration_s": 16295, "never_resolved": true}
+{"junction_idx": 10, "event": "stall_end_of_run", "sim_step": 3600, "duration_steps": 3530, "duration_s": 17650, "never_resolved": true}

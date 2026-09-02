@@ -15,13 +15,32 @@ Usage:
 import argparse
 import os
 import sys
+import time
 
 import numpy as np
+import traci  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from env.sumo_env import KathmanduTrafficEnv, CORRIDOR_TLS, DELTA_TIME  # noqa: E402
+
+
+def frame_corridor(env, pad=150.0):
+    xs, ys = [], []
+    for tls_id in env.tls_ids:
+        try:
+            x, y = traci.junction.getPosition(tls_id)
+            xs.append(x)
+            ys.append(y)
+        except traci.exceptions.TraCIException:
+            continue
+    if xs:
+        traci.gui.setBoundary(
+            "View #0",
+            min(xs) - pad, min(ys) - pad,
+            max(xs) + pad, max(ys) + pad,
+        )
 
 
 def fixed_green_policy(env, step):
@@ -66,6 +85,8 @@ def main():
                     help="number of action steps to run")
     ap.add_argument("--episode", type=int, default=200,
                     help="episode length (sim steps per episode)")
+    ap.add_argument("--window-size", default="1440,900",
+                    help="SUMO-GUI window size WIDTH,HEIGHT")
     args = ap.parse_args()
 
     print("=" * 60)
@@ -79,8 +100,14 @@ def main():
     print("Close the window to end the demo.")
     print()
 
-    env = KathmanduTrafficEnv(max_steps=args.episode, use_gui=True)
+    env = KathmanduTrafficEnv(max_steps=args.episode, use_gui=True,
+                              window_size=args.window_size)
     obs, _ = env.reset(seed=1)
+    # The GUI auto-fits the whole network after first render, so re-frame
+    # the corridor a few seconds in (repeat to survive any late re-fit).
+    for _ in range(3):
+        frame_corridor(env)
+        time.sleep(6)
 
     policy_fns = {
         "fixed": fixed_green_policy,

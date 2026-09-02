@@ -59,6 +59,7 @@ CORRIDOR_TLS = [
 DELTA_TIME = 5      # seconds per action step
 MIN_GREEN = 10      # minimum green time in seconds
 MAX_STEPS = 600     # 3000 sim-s; keeps episodes non-empty per Stage 0 diag (4 seeds)
+MAX_STARVATION_TIME = 600  # AI Safety: Max simulated seconds a phase can be ignored
 
 # --- TGNN observation layout ----------------------------------------------
 # Each lane-group node carries LANE_FEATS per-lane quantities plus PHASE_FEATS
@@ -85,12 +86,14 @@ class KathmanduTrafficEnv(gym.Env):
     metadata = {"render_modes": ["human"]}
 
     def __init__(self, tls_ids=None, render_mode=None, use_gui=False, port=8813,
-                 max_steps=None):
+                 max_steps=None, window_size="1440,900", window_pos="60,40"):
         super().__init__()
         self.use_gui = use_gui
         self.render_mode = render_mode
         self.port = port
         self.max_steps = max_steps or MAX_STEPS
+        self.window_size = window_size
+        self.window_pos = window_pos
 
         # Load network to get traffic light info
         net = sumolib.net.readNet(NET_FILE)
@@ -112,6 +115,7 @@ class KathmanduTrafficEnv(gym.Env):
 
         self.step_count = 0
         self.current_phase_duration = {tls: 0 for tls in self.tls_ids}
+        self.time_since_last_green = {tls: {p: 0.0 for p in range(self.n_phases)} for tls in self.tls_ids}
         self._green_phases = {}
         self._history = deque(maxlen=HISTORY_STEPS)
 
@@ -152,6 +156,7 @@ class KathmanduTrafficEnv(gym.Env):
         sumo_cmd = [
             binary,
             "--net-file", NET_FILE,
+            "--start",  # auto-start GUI sim, else TraCI steps hang on paused GUI
             "--route-files", ROUTE_FILE,
             "--begin", "0",
             "--end", "100000",
@@ -163,10 +168,15 @@ class KathmanduTrafficEnv(gym.Env):
             "--no-warnings", "true",
             "--seed", str(seed or 42),
         ]
+        if self.use_gui and self.window_size:
+            sumo_cmd += ["--window-size", self.window_size]
+        if self.use_gui and self.window_pos:
+            sumo_cmd += ["--window-pos", self.window_pos]
         traci.start(sumo_cmd, port=self.port)
         self._subscribe()
         self.step_count = 0
         self.current_phase_duration = {tls: 0 for tls in self.tls_ids}
+        self.time_since_last_green = {tls: {p: 0.0 for p in range(self.n_phases)} for tls in self.tls_ids}
 
         frame = self._get_frame()
         self._history.clear()
@@ -197,6 +207,13 @@ class KathmanduTrafficEnv(gym.Env):
             else:
                 # invalid phase (yellow/all-red) or min-green not met: stay put
                 self.current_phase_duration[tls_id] += DELTA_TIME
+            
+            # AI Safety: Update time since last green for all green phases
+            for p in green:
+                if p == self._phase[tls_id]:
+                    self.time_since_last_green[tls_id][p] = 0.0
+                else:
+                    self.time_since_last_green[tls_id][p] += DELTA_TIME
 
         # Advance simulation
         for _ in range(DELTA_TIME):
@@ -206,7 +223,7 @@ class KathmanduTrafficEnv(gym.Env):
 
         obs = self._get_obs()
         reward = self._get_reward()
-        terminated = self.step_count >= MAX_STEPS
+        terminated = self.step_count >= self.max_steps
         truncated = False
         info = {"step": self.step_count, "reward": reward}
         return obs, reward, terminated, truncated, info
@@ -267,12 +284,76 @@ class KathmanduTrafficEnv(gym.Env):
         return self._get_frame()
 
     def _get_reward(self):
+        """Composite reward that avoids the flat-learning-curve problem.
+
+        Components (all normalised to a similar scale):
+          - Wait penalty  : -sum(waiting_time) / 1000          (dominant signal)
+          - Queue penalty : -sum(halting_vehicles) / 100        (local congestion)
+          - Throughput    : +arrived_vehicles * 0.5             (episode-wide goal)
+          - Speed bonus   : +mean_speed_fraction * 0.2          (smooth flow)
+
+        The arrived-vehicle count uses traci.simulation.getArrivedNumber() which
+        returns the PER-STEP count; it is already a positive incentive to clear
+        vehicles rather than merely hold them at red.
+
+        Compared to the original -wait/1000 only reward, this gives the policy:
+          1. A denser positive signal when vehicles clear intersections.
+          2. A queue penalty that fires even in very sparse demand (where waiting
+             time can be zero while queues are non-zero due to short lane segments).
+        """
         total_wait = 0.0
+        total_queue = 0.0
+        total_speed = 0.0
+        speed_count = 0
+
         for tls_id in self._lanes_by_tls:
-            for lane in set(self._lanes_by_tls[tls_id]):
-                r = traci.lane.getSubscriptionResults(lane)
-                total_wait += r.get(_C.VAR_WAITING_TIME, 0.0)
-        return -total_wait / 1000.0
+            seen = set()
+            for lane in self._lanes_by_tls[tls_id]:
+                if lane in seen:
+                    continue
+                seen.add(lane)
+                r = traci.lane.getSubscriptionResults(lane) or {}
+                total_wait  += r.get(_C.VAR_WAITING_TIME, 0.0)
+                total_queue += r.get(_C.LAST_STEP_VEHICLE_HALTING_NUMBER, 0)
+                s = r.get(_C.LAST_STEP_MEAN_SPEED, -1.0)
+                if s >= 0.0:
+                    max_s = traci.lane.getMaxSpeed(lane) or _SPEED_MAX
+                    total_speed += s / max_s
+                    speed_count += 1
+
+        arrived  = traci.simulation.getArrivedNumber()
+        speed_frac = total_speed / speed_count if speed_count else 0.0
+
+        reward = (
+            -total_wait  / 1000.0          # wait penalty   (dominant)
+            - total_queue / 100.0           # queue penalty  (sparse-demand helper)
+            + arrived    * 0.5              # throughput bonus
+            + speed_frac * 0.2             # smooth-flow bonus
+        )
+        return float(reward)
+
+    def action_masks(self) -> np.ndarray:
+        """Return a flat boolean mask of valid actions for use with MaskablePPO.
+
+        Shape: (n_tls * n_phases,) — True where the phase is a valid green phase.
+        AI Safety: Forces selection of any phase that has been starved beyond MAX_STARVATION_TIME.
+        """
+        mask = np.zeros(self.n_tls * self.n_phases, dtype=bool)
+        for i, tls_id in enumerate(self.tls_ids):
+            green = self._green_phases.get(tls_id, set(range(self.n_phases)))
+            
+            # Check for starvation
+            starved_phases = [p for p in green if self.time_since_last_green[tls_id][p] >= MAX_STARVATION_TIME]
+            
+            if starved_phases:
+                # AI Safety Override: Mask out all non-starved phases
+                for p in starved_phases:
+                    mask[i * self.n_phases + p] = True
+            else:
+                # Normal operation: all green phases are valid
+                for p in green:
+                    mask[i * self.n_phases + p] = True
+        return mask
 
     def close(self):
         if traci.isLoaded():

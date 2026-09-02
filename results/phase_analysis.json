@@ -1,0 +1,172 @@
+{
+  "RL_stoch": {
+    "J8": {
+      "tls_id": "cluster_10979986426_8651544309",
+      "total_steps": 3600,
+      "lanes": {
+        "-232095627#0_0": {
+          "green_steps": 1226,
+          "green_pct": 34.1,
+          "max_gap_steps": 35,
+          "max_gap_s": 175
+        },
+        "1307624053#3_0": {
+          "green_steps": 3408,
+          "green_pct": 94.7,
+          "max_gap_steps": 5,
+          "max_gap_s": 25
+        },
+        "-933351904#0_0": {
+          "green_steps": 2083,
+          "green_pct": 57.9,
+          "max_gap_steps": 14,
+          "max_gap_s": 70
+        },
+        "-1182391264_0": {
+          "green_steps": 107,
+          "green_pct": 3.0,
+          "max_gap_steps": 154,
+          "max_gap_s": 770
+        },
+        "-232095627#0_1": {
+          "green_steps": 107,
+          "green_pct": 3.0,
+          "max_gap_steps": 154,
+          "max_gap_s": 770
+        }
+      },
+      "least_green_lane": "-1182391264_0",
+      "least_green_pct": 3.0,
+      "most_green_lane": "1307624053#3_0",
+      "most_green_pct": 94.7
+    },
+    "J11": {
+      "tls_id": "cluster_2177065994_2177065996",
+      "total_steps": 3600,
+      "lanes": {
+        "-194610102#11_0": {
+          "green_steps": 1949,
+          "green_pct": 54.1,
+          "max_gap_steps": 6,
+          "max_gap_s": 30
+        },
+        "-194610102#11_1": {
+          "green_steps": 977,
+          "green_pct": 27.1,
+          "max_gap_steps": 46,
+          "max_gap_s": 230
+        },
+        "194610102#10_0": {
+          "green_steps": 1845,
+          "green_pct": 51.2,
+          "max_gap_steps": 7,
+          "max_gap_s": 35
+        },
+        "194610102#10_1": {
+          "green_steps": 1845,
+          "green_pct": 51.2,
+          "max_gap_steps": 7,
+          "max_gap_s": 35
+        },
+        "1374146951_0": {
+          "green_steps": 972,
+          "green_pct": 27.0,
+          "max_gap_steps": 16,
+          "max_gap_s": 80
+        }
+      },
+      "least_green_lane": "1374146951_0",
+      "least_green_pct": 27.0,
+      "most_green_lane": "-194610102#11_0",
+      "most_green_pct": 54.1
+    }
+  },
+  "fixed_timer": {
+    "J8": {
+      "tls_id": "cluster_10979986426_8651544309",
+      "total_steps": 3600,
+      "lanes": {
+        "-232095627#0_0": {
+          "green_steps": 1150,
+          "green_pct": 31.9,
+          "max_gap_steps": 14,
+          "max_gap_s": 70
+        },
+        "1307624053#3_0": {
+          "green_steps": 1700,
+          "green_pct": 47.2,
+          "max_gap_steps": 20,
+          "max_gap_s": 100
+        },
+        "-933351904#0_0": {
+          "green_steps": 2150,
+          "green_pct": 59.7,
+          "max_gap_steps": 8,
+          "max_gap_s": 40
+        },
+        "-1182391264_0": {
+          "green_steps": 1700,
+          "green_pct": 47.2,
+          "max_gap_steps": 19,
+          "max_gap_s": 95
+        },
+        "-232095627#0_1": {
+          "green_steps": 550,
+          "green_pct": 15.3,
+          "max_gap_steps": 32,
+          "max_gap_s": 160
+        }
+      },
+      "least_green_lane": "-232095627#0_1",
+      "least_green_pct": 15.3,
+      "most_green_lane": "-933351904#0_0",
+      "most_green_pct": 59.7
+    },
+    "J11": {
+      "tls_id": "cluster_2177065994_2177065996",
+      "total_steps": 3600,
+      "lanes": {
+        "-194610102#11_0": {
+          "green_steps": 1680,
+          "green_pct": 46.7,
+          "max_gap_steps": 10,
+          "max_gap_s": 50
+        },
+        "-194610102#11_1": {
+          "green_steps": 660,
+          "green_pct": 18.3,
+          "max_gap_steps": 25,
+          "max_gap_s": 125
+        },
+        "194610102#10_0": {
+          "green_steps": 1200,
+          "green_pct": 33.3,
+          "max_gap_steps": 15,
+          "max_gap_s": 75
+        },
+        "194610102#10_1": {
+          "green_steps": 1200,
+          "green_pct": 33.3,
+          "max_gap_steps": 15,
+          "max_gap_s": 75
+        },
+        "1374146951_0": {
+          "green_steps": 1680,
+          "green_pct": 46.7,
+          "max_gap_steps": 12,
+          "max_gap_s": 60
+        },
+        "-1374146948#1_0": {
+          "green_steps": 660,
+          "green_pct": 18.3,
+          "max_gap_steps": 26,
+          "max_gap_s": 130
+        }
+      },
+      "least_green_lane": "-194610102#11_1",
+      "least_green_pct": 18.3,
+      "most_green_lane": "1374146951_0",
+      "most_green_pct": 46.7
+    }
+  }
+}

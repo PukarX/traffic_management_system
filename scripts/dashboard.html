@@ -14,6 +14,8 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 #map-wrap { flex:1; position:relative; background:#0d1117; }
 #map { width:100%; height:100%; background:#0d1117; }
 .leaflet-container { background:#0d1117; }
+/* Invert Google Maps to create a free dark map */
+.leaflet-layer { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%); }
 #map-status { position:absolute; bottom:12px; left:12px; z-index:1000; font-size:11px;
               color:#8b949e; background:rgba(0,0,0,0.7); padding:4px 10px; border-radius:6px;
               display:flex; align-items:center; gap:6px; }
@@ -254,13 +256,12 @@ let waitHist = [], vehHist = [];
 let roadsDrawn = false, framed = false, mapReady = false;
 
 // ===== Leaflet map setup =====
-const map = L.map('map', { zoomControl:true, minZoom:10, maxZoom:18 });
-map.setView([27.7055, 85.3300], 13);
-const tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-  attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-  subdomains: 'abcd', maxZoom: 19
-});
-tiles.addTo(map);
+    const map = L.map('map', {zoomControl:false, attributionControl:false}).setView([27.685, 85.32], 13);
+    const tiles = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      maxZoom: 20,
+      subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+      attribution: 'Map data &copy; <a href="https://www.google.com/maps">Google</a>'
+    }).addTo(map);
 
 // Road network overlay (drawn once from /data roads)
 const roadLayer = L.layerGroup();

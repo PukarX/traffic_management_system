@@ -1,0 +1,1202 @@
+[
+  {
+    "step": 0,
+    "sim_time": "00:00",
+    "net_speed_kph": 44.2,
+    "corr_speed_kph": 50.0,
+    "n_vehicles_net": 14,
+    "n_lanes_corr": 62,
+    "corr_halted": 0,
+    "corr_wait": 0.0
+  },
+  {
+    "step": 5,
+    "sim_time": "00:25",
+    "net_speed_kph": 36.3,
+    "corr_speed_kph": 50.0,
+    "n_vehicles_net": 100,
+    "n_lanes_corr": 62,
+    "corr_halted": 0,
+    "corr_wait": 0.0
+  },
+  {
+    "step": 10,
+    "sim_time": "00:50",
+    "net_speed_kph": 37.9,
+    "corr_speed_kph": 50.0,
+    "n_vehicles_net": 189,
+    "n_lanes_corr": 62,
+    "corr_halted": 0,
+    "corr_wait": 0.0
+  },
+  {
+    "step": 15,
+    "sim_time": "01:15",
+    "net_speed_kph": 37.0,
+    "corr_speed_kph": 50.0,
+    "n_vehicles_net": 248,
+    "n_lanes_corr": 62,
+    "corr_halted": 0,
+    "corr_wait": 0.0
+  },
+  {
+    "step": 20,
+    "sim_time": "01:40",
+    "net_speed_kph": 37.7,
+    "corr_speed_kph": 48.9,
+    "n_vehicles_net": 332,
+    "n_lanes_corr": 62,
+    "corr_halted": 1,
+    "corr_wait": 3.0
+  },
+  {
+    "step": 25,
+    "sim_time": "02:05",
+    "net_speed_kph": 38.5,
+    "corr_speed_kph": 49.6,
+    "n_vehicles_net": 396,
+    "n_lanes_corr": 62,
+    "corr_halted": 0,
+    "corr_wait": 0.0
+  },
+  {
+    "step": 30,
+    "sim_time": "02:30",
+    "net_speed_kph": 38.3,
+    "corr_speed_kph": 49.4,
+    "n_vehicles_net": 475,
+    "n_lanes_corr": 62,
+    "corr_halted": 0,
+    "corr_wait": 0.0
+  },
+  {
+    "step": 35,
+    "sim_time": "02:55",
+    "net_speed_kph": 37.9,
+    "corr_speed_kph": 47.2,
+    "n_vehicles_net": 542,
+    "n_lanes_corr": 62,
+    "corr_halted": 4,
+    "corr_wait": 46.0
+  },
+  {
+    "step": 40,
+    "sim_time": "03:20",
+    "net_speed_kph": 38.3,
+    "corr_speed_kph": 47.2,
+    "n_vehicles_net": 631,
+    "n_lanes_corr": 62,
+    "corr_halted": 3,
+    "corr_wait": 50.0
+  },
+  {
+    "step": 45,
+    "sim_time": "03:45",
+    "net_speed_kph": 37.8,
+    "corr_speed_kph": 47.0,
+    "n_vehicles_net": 709,
+    "n_lanes_corr": 62,
+    "corr_halted": 5,
+    "corr_wait": 120.0
+  },
+  {
+    "step": 50,
+    "sim_time": "04:10",
+    "net_speed_kph": 36.8,
+    "corr_speed_kph": 47.8,
+    "n_vehicles_net": 775,
+    "n_lanes_corr": 62,
+    "corr_halted": 7,
+    "corr_wait": 241.0
+  },
+  {
+    "step": 55,
+    "sim_time": "04:35",
+    "net_speed_kph": 36.7,
+    "corr_speed_kph": 46.5,
+    "n_vehicles_net": 846,
+    "n_lanes_corr": 62,
+    "corr_halted": 7,
+    "corr_wait": 319.0
+  },
+  {
+    "step": 60,
+    "sim_time": "05:00",
+    "net_speed_kph": 36.9,
+    "corr_speed_kph": 46.8,
+    "n_vehicles_net": 912,
+    "n_lanes_corr": 62,
+    "corr_halted": 7,
+    "corr_wait": 473.0
+  },
+  {
+    "step": 65,
+    "sim_time": "05:25",
+    "net_speed_kph": 35.2,
+    "corr_speed_kph": 45.5,
+    "n_vehicles_net": 985,
+    "n_lanes_corr": 62,
+    "corr_halted": 12,
+    "corr_wait": 679.0
+  },
+  {
+    "step": 70,
+    "sim_time": "05:50",
+    "net_speed_kph": 33.0,
+    "corr_speed_kph": 46.1,
+    "n_vehicles_net": 1060,
+    "n_lanes_corr": 62,
+    "corr_halted": 14,
+    "corr_wait": 944.0
+  },
+  {
+    "step": 75,
+    "sim_time": "06:15",
+    "net_speed_kph": 33.9,
+    "corr_speed_kph": 46.5,
+    "n_vehicles_net": 1135,
+    "n_lanes_corr": 62,
+    "corr_halted": 14,
+    "corr_wait": 1228.0
+  },
+  {
+    "step": 80,
+    "sim_time": "06:40",
+    "net_speed_kph": 33.4,
+    "corr_speed_kph": 45.8,
+    "n_vehicles_net": 1208,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 1603.0
+  },
+  {
+    "step": 85,
+    "sim_time": "07:05",
+    "net_speed_kph": 32.6,
+    "corr_speed_kph": 43.5,
+    "n_vehicles_net": 1274,
+    "n_lanes_corr": 62,
+    "corr_halted": 20,
+    "corr_wait": 1991.0
+  },
+  {
+    "step": 90,
+    "sim_time": "07:30",
+    "net_speed_kph": 31.0,
+    "corr_speed_kph": 43.3,
+    "n_vehicles_net": 1339,
+    "n_lanes_corr": 62,
+    "corr_halted": 24,
+    "corr_wait": 2502.0
+  },
+  {
+    "step": 95,
+    "sim_time": "07:55",
+    "net_speed_kph": 30.3,
+    "corr_speed_kph": 41.1,
+    "n_vehicles_net": 1414,
+    "n_lanes_corr": 62,
+    "corr_halted": 37,
+    "corr_wait": 3253.0
+  },
+  {
+    "step": 100,
+    "sim_time": "08:20",
+    "net_speed_kph": 30.0,
+    "corr_speed_kph": 45.7,
+    "n_vehicles_net": 1474,
+    "n_lanes_corr": 62,
+    "corr_halted": 24,
+    "corr_wait": 3586.0
+  },
+  {
+    "step": 105,
+    "sim_time": "08:45",
+    "net_speed_kph": 29.0,
+    "corr_speed_kph": 44.5,
+    "n_vehicles_net": 1544,
+    "n_lanes_corr": 62,
+    "corr_halted": 26,
+    "corr_wait": 4196.0
+  },
+  {
+    "step": 110,
+    "sim_time": "09:10",
+    "net_speed_kph": 28.7,
+    "corr_speed_kph": 41.1,
+    "n_vehicles_net": 1605,
+    "n_lanes_corr": 62,
+    "corr_halted": 21,
+    "corr_wait": 2366.0
+  },
+  {
+    "step": 115,
+    "sim_time": "09:35",
+    "net_speed_kph": 27.8,
+    "corr_speed_kph": 44.8,
+    "n_vehicles_net": 1678,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 2451.0
+  },
+  {
+    "step": 120,
+    "sim_time": "10:00",
+    "net_speed_kph": 26.6,
+    "corr_speed_kph": 46.5,
+    "n_vehicles_net": 1714,
+    "n_lanes_corr": 62,
+    "corr_halted": 11,
+    "corr_wait": 2653.0
+  },
+  {
+    "step": 125,
+    "sim_time": "10:25",
+    "net_speed_kph": 25.1,
+    "corr_speed_kph": 44.6,
+    "n_vehicles_net": 1700,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 2993.0
+  },
+  {
+    "step": 130,
+    "sim_time": "10:50",
+    "net_speed_kph": 25.2,
+    "corr_speed_kph": 42.0,
+    "n_vehicles_net": 1690,
+    "n_lanes_corr": 62,
+    "corr_halted": 20,
+    "corr_wait": 3229.0
+  },
+  {
+    "step": 135,
+    "sim_time": "11:15",
+    "net_speed_kph": 24.3,
+    "corr_speed_kph": 45.4,
+    "n_vehicles_net": 1669,
+    "n_lanes_corr": 62,
+    "corr_halted": 21,
+    "corr_wait": 3571.0
+  },
+  {
+    "step": 140,
+    "sim_time": "11:40",
+    "net_speed_kph": 22.8,
+    "corr_speed_kph": 42.5,
+    "n_vehicles_net": 1651,
+    "n_lanes_corr": 62,
+    "corr_halted": 27,
+    "corr_wait": 4052.0
+  },
+  {
+    "step": 145,
+    "sim_time": "12:05",
+    "net_speed_kph": 22.8,
+    "corr_speed_kph": 41.7,
+    "n_vehicles_net": 1640,
+    "n_lanes_corr": 62,
+    "corr_halted": 32,
+    "corr_wait": 4742.0
+  },
+  {
+    "step": 150,
+    "sim_time": "12:30",
+    "net_speed_kph": 21.7,
+    "corr_speed_kph": 44.3,
+    "n_vehicles_net": 1620,
+    "n_lanes_corr": 62,
+    "corr_halted": 23,
+    "corr_wait": 4702.0
+  },
+  {
+    "step": 155,
+    "sim_time": "12:55",
+    "net_speed_kph": 20.6,
+    "corr_speed_kph": 46.2,
+    "n_vehicles_net": 1605,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 4794.0
+  },
+  {
+    "step": 160,
+    "sim_time": "13:20",
+    "net_speed_kph": 19.2,
+    "corr_speed_kph": 44.3,
+    "n_vehicles_net": 1578,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 5129.0
+  },
+  {
+    "step": 165,
+    "sim_time": "13:45",
+    "net_speed_kph": 19.8,
+    "corr_speed_kph": 43.9,
+    "n_vehicles_net": 1556,
+    "n_lanes_corr": 62,
+    "corr_halted": 20,
+    "corr_wait": 5552.0
+  },
+  {
+    "step": 170,
+    "sim_time": "14:10",
+    "net_speed_kph": 19.0,
+    "corr_speed_kph": 39.9,
+    "n_vehicles_net": 1538,
+    "n_lanes_corr": 62,
+    "corr_halted": 27,
+    "corr_wait": 6156.0
+  },
+  {
+    "step": 175,
+    "sim_time": "14:35",
+    "net_speed_kph": 18.0,
+    "corr_speed_kph": 44.1,
+    "n_vehicles_net": 1519,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 6219.0
+  },
+  {
+    "step": 180,
+    "sim_time": "15:00",
+    "net_speed_kph": 17.4,
+    "corr_speed_kph": 44.9,
+    "n_vehicles_net": 1507,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 6664.0
+  },
+  {
+    "step": 185,
+    "sim_time": "15:25",
+    "net_speed_kph": 17.5,
+    "corr_speed_kph": 43.6,
+    "n_vehicles_net": 1491,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 7005.0
+  },
+  {
+    "step": 190,
+    "sim_time": "15:50",
+    "net_speed_kph": 16.5,
+    "corr_speed_kph": 43.3,
+    "n_vehicles_net": 1476,
+    "n_lanes_corr": 62,
+    "corr_halted": 24,
+    "corr_wait": 7413.0
+  },
+  {
+    "step": 195,
+    "sim_time": "16:15",
+    "net_speed_kph": 15.7,
+    "corr_speed_kph": 46.2,
+    "n_vehicles_net": 1458,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 7658.0
+  },
+  {
+    "step": 200,
+    "sim_time": "16:40",
+    "net_speed_kph": 15.9,
+    "corr_speed_kph": 45.6,
+    "n_vehicles_net": 1439,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 8004.0
+  },
+  {
+    "step": 205,
+    "sim_time": "17:05",
+    "net_speed_kph": 14.9,
+    "corr_speed_kph": 47.3,
+    "n_vehicles_net": 1417,
+    "n_lanes_corr": 62,
+    "corr_halted": 16,
+    "corr_wait": 8377.0
+  },
+  {
+    "step": 210,
+    "sim_time": "17:30",
+    "net_speed_kph": 13.8,
+    "corr_speed_kph": 48.1,
+    "n_vehicles_net": 1397,
+    "n_lanes_corr": 62,
+    "corr_halted": 15,
+    "corr_wait": 8748.0
+  },
+  {
+    "step": 215,
+    "sim_time": "17:55",
+    "net_speed_kph": 13.3,
+    "corr_speed_kph": 45.3,
+    "n_vehicles_net": 1382,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 9149.0
+  },
+  {
+    "step": 220,
+    "sim_time": "18:20",
+    "net_speed_kph": 13.4,
+    "corr_speed_kph": 45.2,
+    "n_vehicles_net": 1370,
+    "n_lanes_corr": 62,
+    "corr_halted": 21,
+    "corr_wait": 9542.0
+  },
+  {
+    "step": 225,
+    "sim_time": "18:45",
+    "net_speed_kph": 12.4,
+    "corr_speed_kph": 47.1,
+    "n_vehicles_net": 1354,
+    "n_lanes_corr": 62,
+    "corr_halted": 16,
+    "corr_wait": 9886.0
+  },
+  {
+    "step": 230,
+    "sim_time": "19:10",
+    "net_speed_kph": 11.9,
+    "corr_speed_kph": 42.3,
+    "n_vehicles_net": 1342,
+    "n_lanes_corr": 62,
+    "corr_halted": 22,
+    "corr_wait": 10367.0
+  },
+  {
+    "step": 235,
+    "sim_time": "19:35",
+    "net_speed_kph": 11.9,
+    "corr_speed_kph": 47.4,
+    "n_vehicles_net": 1332,
+    "n_lanes_corr": 62,
+    "corr_halted": 16,
+    "corr_wait": 10628.0
+  },
+  {
+    "step": 240,
+    "sim_time": "20:00",
+    "net_speed_kph": 11.9,
+    "corr_speed_kph": 43.9,
+    "n_vehicles_net": 1319,
+    "n_lanes_corr": 62,
+    "corr_halted": 22,
+    "corr_wait": 11078.0
+  },
+  {
+    "step": 245,
+    "sim_time": "20:25",
+    "net_speed_kph": 11.4,
+    "corr_speed_kph": 47.2,
+    "n_vehicles_net": 1304,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 11445.0
+  },
+  {
+    "step": 250,
+    "sim_time": "20:50",
+    "net_speed_kph": 10.9,
+    "corr_speed_kph": 47.8,
+    "n_vehicles_net": 1285,
+    "n_lanes_corr": 62,
+    "corr_halted": 16,
+    "corr_wait": 11828.0
+  },
+  {
+    "step": 255,
+    "sim_time": "21:15",
+    "net_speed_kph": 11.0,
+    "corr_speed_kph": 47.6,
+    "n_vehicles_net": 1269,
+    "n_lanes_corr": 62,
+    "corr_halted": 16,
+    "corr_wait": 12228.0
+  },
+  {
+    "step": 260,
+    "sim_time": "21:40",
+    "net_speed_kph": 10.1,
+    "corr_speed_kph": 46.0,
+    "n_vehicles_net": 1266,
+    "n_lanes_corr": 62,
+    "corr_halted": 21,
+    "corr_wait": 12665.0
+  },
+  {
+    "step": 265,
+    "sim_time": "22:05",
+    "net_speed_kph": 9.5,
+    "corr_speed_kph": 46.8,
+    "n_vehicles_net": 1259,
+    "n_lanes_corr": 62,
+    "corr_halted": 21,
+    "corr_wait": 13172.0
+  },
+  {
+    "step": 270,
+    "sim_time": "22:30",
+    "net_speed_kph": 9.8,
+    "corr_speed_kph": 46.7,
+    "n_vehicles_net": 1243,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 13469.0
+  },
+  {
+    "step": 275,
+    "sim_time": "22:55",
+    "net_speed_kph": 10.1,
+    "corr_speed_kph": 45.5,
+    "n_vehicles_net": 1229,
+    "n_lanes_corr": 62,
+    "corr_halted": 21,
+    "corr_wait": 13986.0
+  },
+  {
+    "step": 280,
+    "sim_time": "23:20",
+    "net_speed_kph": 9.5,
+    "corr_speed_kph": 45.0,
+    "n_vehicles_net": 1213,
+    "n_lanes_corr": 62,
+    "corr_halted": 22,
+    "corr_wait": 14479.0
+  },
+  {
+    "step": 285,
+    "sim_time": "23:45",
+    "net_speed_kph": 9.3,
+    "corr_speed_kph": 48.2,
+    "n_vehicles_net": 1196,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 14744.0
+  },
+  {
+    "step": 290,
+    "sim_time": "24:10",
+    "net_speed_kph": 10.1,
+    "corr_speed_kph": 45.1,
+    "n_vehicles_net": 1183,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 15171.0
+  },
+  {
+    "step": 295,
+    "sim_time": "24:35",
+    "net_speed_kph": 9.3,
+    "corr_speed_kph": 46.8,
+    "n_vehicles_net": 1170,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 15642.0
+  },
+  {
+    "step": 300,
+    "sim_time": "25:00",
+    "net_speed_kph": 9.0,
+    "corr_speed_kph": 47.2,
+    "n_vehicles_net": 1162,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 16069.0
+  },
+  {
+    "step": 305,
+    "sim_time": "25:25",
+    "net_speed_kph": 8.6,
+    "corr_speed_kph": 47.9,
+    "n_vehicles_net": 1150,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 16444.0
+  },
+  {
+    "step": 310,
+    "sim_time": "25:50",
+    "net_speed_kph": 9.4,
+    "corr_speed_kph": 46.8,
+    "n_vehicles_net": 1142,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 16882.0
+  },
+  {
+    "step": 315,
+    "sim_time": "26:15",
+    "net_speed_kph": 8.6,
+    "corr_speed_kph": 46.8,
+    "n_vehicles_net": 1129,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 17355.0
+  },
+  {
+    "step": 320,
+    "sim_time": "26:40",
+    "net_speed_kph": 8.4,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 1122,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 17719.0
+  },
+  {
+    "step": 325,
+    "sim_time": "27:05",
+    "net_speed_kph": 8.3,
+    "corr_speed_kph": 47.5,
+    "n_vehicles_net": 1114,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 18144.0
+  },
+  {
+    "step": 330,
+    "sim_time": "27:30",
+    "net_speed_kph": 8.1,
+    "corr_speed_kph": 46.2,
+    "n_vehicles_net": 1102,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 18615.0
+  },
+  {
+    "step": 335,
+    "sim_time": "27:55",
+    "net_speed_kph": 7.4,
+    "corr_speed_kph": 48.1,
+    "n_vehicles_net": 1091,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 18994.0
+  },
+  {
+    "step": 340,
+    "sim_time": "28:20",
+    "net_speed_kph": 7.5,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 1082,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 19419.0
+  },
+  {
+    "step": 345,
+    "sim_time": "28:45",
+    "net_speed_kph": 7.8,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 1077,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 19844.0
+  },
+  {
+    "step": 350,
+    "sim_time": "29:10",
+    "net_speed_kph": 7.1,
+    "corr_speed_kph": 46.8,
+    "n_vehicles_net": 1067,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 20290.0
+  },
+  {
+    "step": 355,
+    "sim_time": "29:35",
+    "net_speed_kph": 6.6,
+    "corr_speed_kph": 46.8,
+    "n_vehicles_net": 1057,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 20765.0
+  },
+  {
+    "step": 360,
+    "sim_time": "30:00",
+    "net_speed_kph": 6.2,
+    "corr_speed_kph": 47.6,
+    "n_vehicles_net": 1044,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 21182.0
+  },
+  {
+    "step": 365,
+    "sim_time": "30:25",
+    "net_speed_kph": 6.3,
+    "corr_speed_kph": 47.6,
+    "n_vehicles_net": 1032,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 21548.0
+  },
+  {
+    "step": 370,
+    "sim_time": "30:50",
+    "net_speed_kph": 5.9,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 1027,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 21969.0
+  },
+  {
+    "step": 375,
+    "sim_time": "31:15",
+    "net_speed_kph": 5.5,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 1019,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 22394.0
+  },
+  {
+    "step": 380,
+    "sim_time": "31:40",
+    "net_speed_kph": 5.7,
+    "corr_speed_kph": 47.6,
+    "n_vehicles_net": 1015,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 22829.0
+  },
+  {
+    "step": 385,
+    "sim_time": "32:05",
+    "net_speed_kph": 5.5,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 1011,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 23244.0
+  },
+  {
+    "step": 390,
+    "sim_time": "32:30",
+    "net_speed_kph": 5.0,
+    "corr_speed_kph": 47.6,
+    "n_vehicles_net": 1003,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 23675.0
+  },
+  {
+    "step": 395,
+    "sim_time": "32:55",
+    "net_speed_kph": 4.8,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 1000,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 24094.0
+  },
+  {
+    "step": 400,
+    "sim_time": "33:20",
+    "net_speed_kph": 4.9,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 992,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 24519.0
+  },
+  {
+    "step": 405,
+    "sim_time": "33:45",
+    "net_speed_kph": 4.7,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 986,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 24944.0
+  },
+  {
+    "step": 410,
+    "sim_time": "34:10",
+    "net_speed_kph": 4.6,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 983,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 25369.0
+  },
+  {
+    "step": 415,
+    "sim_time": "34:35",
+    "net_speed_kph": 4.9,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 980,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 25794.0
+  },
+  {
+    "step": 420,
+    "sim_time": "35:00",
+    "net_speed_kph": 4.5,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 973,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 26219.0
+  },
+  {
+    "step": 425,
+    "sim_time": "35:25",
+    "net_speed_kph": 4.4,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 968,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 26644.0
+  },
+  {
+    "step": 430,
+    "sim_time": "35:50",
+    "net_speed_kph": 4.3,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 962,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 27069.0
+  },
+  {
+    "step": 435,
+    "sim_time": "36:15",
+    "net_speed_kph": 3.9,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 956,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 27494.0
+  },
+  {
+    "step": 440,
+    "sim_time": "36:40",
+    "net_speed_kph": 3.5,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 947,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 27919.0
+  },
+  {
+    "step": 445,
+    "sim_time": "37:05",
+    "net_speed_kph": 3.5,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 945,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 28344.0
+  },
+  {
+    "step": 450,
+    "sim_time": "37:30",
+    "net_speed_kph": 3.4,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 939,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 28769.0
+  },
+  {
+    "step": 455,
+    "sim_time": "37:55",
+    "net_speed_kph": 2.9,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 934,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 29194.0
+  },
+  {
+    "step": 460,
+    "sim_time": "38:20",
+    "net_speed_kph": 2.8,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 931,
+    "n_lanes_corr": 62,
+    "corr_halted": 17,
+    "corr_wait": 29619.0
+  },
+  {
+    "step": 465,
+    "sim_time": "38:45",
+    "net_speed_kph": 2.6,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 926,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 30059.0
+  },
+  {
+    "step": 470,
+    "sim_time": "39:10",
+    "net_speed_kph": 2.7,
+    "corr_speed_kph": 47.6,
+    "n_vehicles_net": 924,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 30516.0
+  },
+  {
+    "step": 475,
+    "sim_time": "39:35",
+    "net_speed_kph": 2.4,
+    "corr_speed_kph": 47.6,
+    "n_vehicles_net": 921,
+    "n_lanes_corr": 62,
+    "corr_halted": 19,
+    "corr_wait": 30991.0
+  },
+  {
+    "step": 480,
+    "sim_time": "40:00",
+    "net_speed_kph": 2.1,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 914,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 31409.0
+  },
+  {
+    "step": 485,
+    "sim_time": "40:25",
+    "net_speed_kph": 1.9,
+    "corr_speed_kph": 48.2,
+    "n_vehicles_net": 912,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 31859.0
+  },
+  {
+    "step": 490,
+    "sim_time": "40:50",
+    "net_speed_kph": 1.9,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 909,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 32309.0
+  },
+  {
+    "step": 495,
+    "sim_time": "41:15",
+    "net_speed_kph": 1.7,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 905,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 32759.0
+  },
+  {
+    "step": 500,
+    "sim_time": "41:40",
+    "net_speed_kph": 1.6,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 902,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 33209.0
+  },
+  {
+    "step": 505,
+    "sim_time": "42:05",
+    "net_speed_kph": 1.8,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 902,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 33659.0
+  },
+  {
+    "step": 510,
+    "sim_time": "42:30",
+    "net_speed_kph": 1.4,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 899,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 34109.0
+  },
+  {
+    "step": 515,
+    "sim_time": "42:55",
+    "net_speed_kph": 1.3,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 897,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 34559.0
+  },
+  {
+    "step": 520,
+    "sim_time": "43:20",
+    "net_speed_kph": 1.2,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 895,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 35009.0
+  },
+  {
+    "step": 525,
+    "sim_time": "43:45",
+    "net_speed_kph": 1.4,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 895,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 35459.0
+  },
+  {
+    "step": 530,
+    "sim_time": "44:10",
+    "net_speed_kph": 1.2,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 893,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 35909.0
+  },
+  {
+    "step": 535,
+    "sim_time": "44:35",
+    "net_speed_kph": 1.0,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 891,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 36359.0
+  },
+  {
+    "step": 540,
+    "sim_time": "45:00",
+    "net_speed_kph": 1.0,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 890,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 36809.0
+  },
+  {
+    "step": 545,
+    "sim_time": "45:25",
+    "net_speed_kph": 1.1,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 889,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 37259.0
+  },
+  {
+    "step": 550,
+    "sim_time": "45:50",
+    "net_speed_kph": 1.0,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 889,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 37709.0
+  },
+  {
+    "step": 555,
+    "sim_time": "46:15",
+    "net_speed_kph": 1.0,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 888,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 38159.0
+  },
+  {
+    "step": 560,
+    "sim_time": "46:40",
+    "net_speed_kph": 1.0,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 888,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 38609.0
+  },
+  {
+    "step": 565,
+    "sim_time": "47:05",
+    "net_speed_kph": 0.8,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 886,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 39059.0
+  },
+  {
+    "step": 570,
+    "sim_time": "47:30",
+    "net_speed_kph": 0.8,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 885,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 39509.0
+  },
+  {
+    "step": 575,
+    "sim_time": "47:55",
+    "net_speed_kph": 0.7,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 885,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 39959.0
+  },
+  {
+    "step": 580,
+    "sim_time": "48:20",
+    "net_speed_kph": 0.8,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 884,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 40409.0
+  },
+  {
+    "step": 585,
+    "sim_time": "48:45",
+    "net_speed_kph": 0.7,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 881,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 40859.0
+  },
+  {
+    "step": 590,
+    "sim_time": "49:10",
+    "net_speed_kph": 0.7,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 879,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 41309.0
+  },
+  {
+    "step": 595,
+    "sim_time": "49:35",
+    "net_speed_kph": 0.6,
+    "corr_speed_kph": 48.4,
+    "n_vehicles_net": 878,
+    "n_lanes_corr": 62,
+    "corr_halted": 18,
+    "corr_wait": 41759.0
+  }
+]

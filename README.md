@@ -1,401 +1,380 @@
 # Kathmandu Smart Traffic Control System
 
-A reinforcement learning-based traffic signal control system for Kathmandu, Nepal, using SUMO for simulation and Stable Baselines3 PPO for optimization.
+A reinforcement learning-based adaptive traffic signal controller for Kathmandu, Nepal.
+Uses SUMO for microscopic simulation, a Temporal Graph Neural Network (TGNN) for
+spatiotemporal feature extraction, and Stable Baselines3 PPO as the RL algorithm.
+
+**FYP — APU — Pukar Chalise NP069807**
+
+---
 
 ## Overview
 
-This system demonstrates intelligent traffic light control across 10 major Kathmandu intersections using:
-- **SUMO 1.27.1** - Microscopic traffic simulation
-- **Stable Baselines3** - PPO reinforcement learning algorithm
-- **Gymnasium** - RL environment interface
-- **TraCI** - Python interface to SUMO
+The system learns to control 12 road-connected traffic signals in a ~2.2 × 0.76 km
+urban corridor using deep reinforcement learning.  A **Temporal Graph Neural Network**
+(GRU + Graph Attention Network) encodes both the time-series of each intersection's
+lane-level traffic state and the spatial road topology between signals, producing a
+768-dimensional feature vector that the PPO policy head uses to select signal phases.
 
-### Key Features
-- Realistic Kathmandu road network (307.6 MB, ~15,000 nodes, ~35,000 edges)
-- 113,816 vehicle routes (realistic peak: 360K veh/hr) with 5 vehicle types (motorcycle, car, microbus, bus, tempo)
-- 10 controlled traffic light intersections in central Kathmandu
-- Real-time web dashboard with per-location metrics
-- SUMO-GUI visualization
+### Technology stack
 
-### Controlled Intersections
-| ID | Zone | Name | Road |
-|----|------|------|------|
-| 0 | Kathmandu | Lal Darbar Marg | Kamal Pokhari |
-| 1 | Kathmandu | Tripureshwor | Tripureshwor Chowk |
-| 2 | Kathmandu | Kumari Marg | Tripureshwor |
-| 3 | Kathmandu | Uttar Dhoka | Near Durbar Square |
-| 4 | Kathmandu | Sinamangal | Airport Area |
-| 5 | Bhaktapur | Lokanthali | Nirwachan Chowk |
-| 6 | Bhaktapur | Lokanthali West | Nirwachan Chowk |
-| 7 | Lalitpur | Mitra Marg | Lalitpur City |
-| 8 | Kathmandu | Buddhanagar | Buddhanagar |
-| 9 | Kathmandu | Ganga Devi Marg | Buddhanagar |
+| Layer | Technology |
+|---|---|
+| Traffic simulation | SUMO 1.27.0 (microscopic, TraCI interface) |
+| RL algorithm | PPO (Stable Baselines3) |
+| Feature extractor | TGNN: GRU(32) + GATConv(32×2 heads) |
+| Road network | OpenStreetMap Kathmandu (Geofabrik 2026) |
+| Graph library | PyTorch Geometric |
+| Environment API | Gymnasium |
+
+### Key design decisions
+- **Connected corridor** (12 signals) rather than scattered city-wide TLS, so the
+  road graph has meaningful spatial edges for the GNN.
+- **10-step temporal history** buffered in the observation so the stateless SB3
+  policy has sequence context without a recurrent architecture.
+- **Green-phase validity mask** appended to the observation prevents the policy from
+  selecting yellow/all-red phases as deliberate actions.
+- **Subscription-based TraCI** (batch lane reads) cuts per-step TraCI calls by ~5×
+  compared to individual `getLaneVariable` calls.
+
+---
+
+## Controlled Intersections — Corridor Set (12 signals)
+
+| # | SUMO ID | Area |
+|---|---|---|
+| 0 | 1825190201 | Central corridor |
+| 1 | 2168884088 | Central corridor |
+| 2 | 2168897190 | Central corridor |
+| 3 | 3486910243 | Central corridor |
+| 4 | 360715515  | Central corridor |
+| 5 | 6989026426 | Central corridor |
+| 6 | 7653770767 | Central corridor |
+| 7 | cluster_10979986426_8651544309 | Central corridor |
+| 8 | cluster_2168884076_360715521_5310844689 | Central corridor |
+| 9 | cluster_2177065942_2177065949 | Central corridor |
+|10 | cluster_2177065994_2177065996 | Central corridor |
+|11 | cluster_3499457560_9078305977 | Central corridor |
+
+> A legacy 10-signal scattered set (CITY_TLS) is also supported for back-compat,
+> but the TGNN model requires the corridor set because the scattered set has no
+> meaningful road edges between signals.
+
+---
 
 ## Setup
 
 ### Prerequisites
-- macOS or Linux (tested on macOS M5 Air, Python 3.14.5)
-- Homebrew (for SUMO installation on macOS)
-- 8GB+ RAM (16GB recommended for training)
+- macOS or Linux (tested on macOS, Python 3.11+)
+- SUMO ≥ 1.19 (`brew install sumo` on macOS)
+- 8 GB+ RAM (16 GB recommended)
 
 ### Installation
 
 ```bash
-# Clone the repository
 git clone <repository-url>
 cd smart-traffic-kathmandu
 
-# Create virtual environment
 python3 -m venv venv
 source venv/bin/activate
 
-# Install Python dependencies
 pip install -r requirements.txt
 
-# Install SUMO (macOS)
-brew install sumo
-
-# Verify SUMO installation
+# Verify SUMO
 sumo --version
+echo $SUMO_HOME
 ```
 
-### Requirements
+### requirements.txt
 
-```text
-# requirements.txt
-eclipse-sumo==1.27.1
+```
+stable-baselines3>=2.3
+torch>=2.1
+torch-geometric>=2.5
+gymnasium>=0.29
 traci
 sumolib
-stable-baselines3
-gymnasium
-torch
+eclipse-sumo
 numpy
 psutil
+streamlit
+plotly
+pandas
+matplotlib
 ```
+
+---
 
 ## Usage
 
-### Quick Demo (Web Dashboard)
-
-```bash
-# Start the web dashboard with the trained model
-source venv/bin/activate
-python3 scripts/demo_web.py --model results/models/ppo_kathmandu_final.zip
-
-# Open your browser to: http://localhost:8888
-```
-
-**Dashboard Features:**
-- Real-time Leaflet map of Kathmandu (dark basemap) with live vehicle movements
-- Plain-language "How it works" explainer (Watch → Decide → Act)
-- System architecture panel (Simulator → Observation → PPO → Signals)
-- Speed-based vehicle coloring (red = stopped, yellow = slow, green = flowing) with motion trails
-- Per-location metrics for each intersection (queue, wait time, vehicle count, speed)
-- Live TLS congestion indicators (markers grow/glow red when queues are heavy)
-- Live sparkline charts (wait time & vehicles over time)
-- KPI cards + summary stats
-
-**Optional: traditional baseline for comparison research**
-```bash
-# Launch the AI dashboard with a parallel fixed-time signal baseline
-python3 scripts/demo_web.py --model results/models/ppo_kathmandu_final.zip --compare
-python3 scripts/demo_trad.py   # (or launched automatically by --compare)
-```
-
-**Command-line options:**
-```
---model PATH      Path to trained model (.zip)
---steps N         Number of simulation steps (default: 3600 = 30 minutes)
---tls N          Number of traffic lights to control (default: 10)
---port N         Web server port (default: 8888)
---traciport N    TraCI port (auto-selected if not specified)
---compare        Also launch the traditional fixed-time baseline (port 8890)
-```
-
-### SUMO-GUI Visualization
-
-```bash
-# Visualize the simulation in SUMO's GUI
-source venv/bin/activate
-python3 scripts/visualize_sumo.py
-```
-
-**Controls:**
-- **Play/Pause**: Spacebar
-- **Zoom**: Scroll wheel
-- **Pan**: Click + drag
-- **Speed**: +/- keys
-- **Close**: Close the window to stop
-
-### Training
-
-#### Short Training (20 minutes, 50K steps)
-```bash
-source venv/bin/activate
-python3 scripts/train_local.py
-```
-
-#### Full Training (40-60 minutes, 150K steps)
-```bash
-source venv/bin/activate
-python3 scripts/train_city.py
-```
-
-**Training Features:**
-- Periodic checkpointing every 10,000 steps
-- Automatic checkpoint on interrupt (Ctrl+C)
-- Progress logging every 500 steps
-
-**Output:**
-- Model saved to: `results/models/ppo_kathmandu_city_v1.zip`
-- Checkpoints: `results/models/ppo_kathmandu_city_checkpoint_{N}.zip`
-
-#### Training with DummyVecEnv (Original Approach)
-
-> **Note**: This approach has subprocess issues on some systems. Use `train_city.py` or `train_local.py` instead.
+### Pre-defense checklist (run this first!)
 
 ```bash
 source venv/bin/activate
-python3 scripts/train.py --city --timesteps 50000
+python3 scripts/defense_checklist.py
 ```
 
-**Options:**
+This checks that all required files exist, SUMO is reachable, the model loads,
+and the environment resets without errors. Fix any FAIL items before presenting.
+
+### Live web dashboard (the main demo)
+
+```bash
+source venv/bin/activate
+python3 scripts/demo_web.py
+# Opens http://localhost:8888 automatically
+
+# With a specific model:
+python3 scripts/demo_web.py \
+  --model results/defense/models_tgnn/ppo_kathmandu_parallel_final.zip \
+  --tls-set corridor
+
+# Longer run for presentation:
+python3 scripts/demo_web.py --steps 1200
 ```
---timesteps N    Total training timesteps (default: 500,000)
---resume PATH    Continue training from existing model
---city           Use city TLS (default: first 10 TLS)
+
+> **NEVER pass `--deterministic`** during the presentation.  The deterministic
+> (greedy) rollout freezes every signal on one phase and produces a 7× worse
+> result than the fixed-time baseline.  The default stochastic rollout is correct.
+
+**Dashboard tabs:**
+- **Overview** — live KPIs, simulation progress, system architecture diagram
+- **Live Metrics** — 4-panel sparkline charts, fleet breakdown
+- **Intersections** — per-signal queue / wait / speed table
+- **Model** — TGNN architecture, 5-policy evaluation results, MLP vs TGNN ablation
+
+### Streamlit analytics dashboard
+
+```bash
+source venv/bin/activate
+streamlit run dashboard/visualise.py
+# Opens http://localhost:8501
 ```
+
+### Build the road graph (one-time, already done)
+
+```bash
+python3 scripts/build_graph.py
+# Writes results/road_graph.json (~1 MB)
+```
+
+### Training (Colab recommended — CPU-bound, heats up laptops)
+
+```bash
+# Full parallel training — use on Colab or a machine with good cooling
+python3 scripts/train_parallel.py \
+  --n-workers 4 \
+  --features tgnn \
+  --total-timesteps 500000 \
+  --save-dir results/models
+
+# Short local test run (smoke test only, not enough steps to converge)
+python3 scripts/train_parallel.py \
+  --n-workers 2 \
+  --total-timesteps 10000 \
+  --save-dir results/models
+```
+
+> `train_city.py` and `train_local.py` exist but do not call `model.learn()` —
+> they do not actually train the policy.  Use `train_parallel.py` only.
+
+### Evaluation (5-policy, 5-seed)
+
+```bash
+python3 scripts/evaluate.py --seeds 5 --steps 600
+# Writes results/evaluation.json and results/evaluation_report.md
+```
+
+### Defense demo figures
+
+```bash
+python3 scripts/demo_defense.py --steps 300
+# Writes results/defense/ablation_mlp_vs_tgnn.png etc.
+```
+
+---
 
 ## Project Structure
 
 ```
 .
 ├── env/
-│   └── sumo_env.py          # RL environment
+│   └── sumo_env.py              # Gymnasium RL environment (single source of truth)
+├── models/
+│   ├── tgnn_extractor.py        # SB3 BaseFeaturesExtractor — GRU + GAT pipeline
+│   └── tgn.py                   # Original TGN prototype (not used in training)
+├── graph/
+│   └── road_graph.py            # Static road graph builder + loader
 ├── scripts/
-│   ├── demo_web.py          # Web dashboard server
-│   ├── visualize_sumo.py    # SUMO-GUI visualizer
-│   ├── train.py             # Original training (DummyVecEnv)
-│   ├── train_city.py        # City TLS training (manual loop, recommended)
-│   ├── train_local.py       # Local training (shorter)
-│   └── generate_routes.py   # Route generation
+│   ├── demo_web.py              # Live web dashboard (main presentation entry point)
+│   ├── dashboard.html           # Frontend HTML/JS/CSS served by demo_web.py
+│   ├── defense_checklist.py     # Pre-defense self-test
+│   ├── train_parallel.py        # Correct training harness (SubprocVecEnv + model.learn)
+│   ├── evaluate.py              # 5-policy multi-seed evaluation
+│   ├── build_graph.py           # One-shot road graph builder
+│   ├── demo_defense.py          # MLP vs TGNN comparison figures
+│   └── eval_curve.py            # Learning curve across checkpoints
+├── dashboard/
+│   └── visualise.py             # Streamlit analytics dashboard
 ├── data/
-│   ├── kathmandu.net.xml    # Road network (307.6 MB)
-│   ├── kathmandu.rou.xml    # Vehicle routes
-│   └── kathmandu.sumocfg    # Simulation config
+│   ├── kathmandu.net.xml        # SUMO road network (307 MB)
+│   ├── kathmandu.rou.xml        # Vehicle routes
+│   └── kathmandu.sumocfg        # SUMO config
 ├── results/
-│   └── models/
-│       ├── ppo_kathmandu_final.zip      # Trained model (407K)
-│       └── ppo_kathmandu_city_v1.zip     # City model (if trained)
-├── colab_train_final.ipynb # Colab notebook
-└── README.md
+│   ├── road_graph.json          # Prebuilt corridor graph (48 nodes, 66+ edges)
+│   ├── evaluation.json          # 5-policy evaluation results
+│   ├── evaluation_report.md     # Detailed evaluation report with failure analysis
+│   ├── learning_curve.json      # Reward at each training checkpoint
+│   ├── defense/                 # Models, monitors, and figures for defense
+│   └── models/                  # Training checkpoints
+├── colab_train_parallel.ipynb   # Primary Colab training notebook
+└── docs/
+    └── defense_notes.md         # Q&A preparation for the defense panel
 ```
 
-## Configuration
-
-### Simulation Configuration
-
-Edit `data/kathmandu.sumocfg` to change simulation parameters:
-
-```xml
-<configuration>
-  <time>
-    <begin value="0"/>
-    <end value="7200"/>      <!-- 2 hours simulated time (realistic peak) -->
-    <step-length value="1"/>
-  </time>
-  <processing>
-    <ignore-route-errors value="true"/>
-    <time-to-teleport value="-1"/>
-    <waiting-time-memory value="1000"/>
-  </processing>
-</configuration>
-```
-
-### Environment Configuration
-
-Edit `env/sumo_env.py` to change RL parameters:
-
-```python
-DELTA_TIME = 5      # seconds per action step
-MIN_GREEN = 10      # minimum green time in seconds
-MAX_STEPS = 7200    # 2 hour simulation
-```
-
-### Training Configuration
-
-Edit `scripts/train_city.py` to change training parameters:
-
-```python
-N_STEPS = 2048      # Rollout length
-BATCH_SIZE = 64     # Mini-batch size
-N_EPOCHS = 10       # Optimization epochs
-LR = 3e-4           # Learning rate
-GAMMA = 0.99        # Discount factor
-TOTAL_TIMESTEPS = 150_000  # Total training steps
-CHECKPOINT_FREQ = 10_000  # Checkpoint every N steps
-```
-
-## Google Colab
-
-For training on Google Colab (recommended for long training sessions):
-
-1. **Upload network file to Google Drive:**
-   - Go to https://drive.google.com
-   - Click **New → File upload**
-   - Select `data/kathmandu.net.xml` from your local machine
-   - Wait for upload to complete (~308MB)
-
-2. **Open the Colab notebook:**
-   - Open `colab_train_final.ipynb` in Colab
-   - Or upload it to Colab via **File → Upload notebook**
-
-3. **Run the notebook:**
-   - Execute cells in order
-   - Cell 1: Install SUMO and dependencies (~2-3 minutes)
-   - Cell 2: Verify SUMO installation
-   - Cell 3: Mount Google Drive
-   - Cell 4: Copy network file
-   - Cell 5-8: Generate routes and train
-
-**Important Notes for Colab:**
-- Uses `apt-get install sumo` (not `pip install eclipse-sumo`)
-- Training is CPU-bound (SUMO simulation), GPU provides minimal benefit
-- Expected speed: ~0.17-0.2 steps/sec
-- 50K steps takes ~40-60 minutes
+---
 
 ## RL Agent Design
 
 ### Observation Space
-- **Dimensions**: 160 (10 TLS × 4 lanes × 4 metrics)
-- **Metrics per lane**:
-  1. Halting vehicles / 50 (normalized 0-1)
-  2. Waiting time / 300 (normalized 0-1)
-  3. Vehicle count / 100 (normalized 0-1)
-  4. Mean speed / 14 m/s (normalized 0-1)
+
+| Field | Dimensions | Description |
+|---|---|---|
+| History buffer | 10 × 48 × 12 = 5 760 | 10-step rolling window of 48 lane-group nodes × 12 features each |
+| Green-phase mask | 12 × 4 = 48 | Binary: 1 = valid green phase, 0 = yellow/all-red |
+| **Total** | **5 808** | Flat float32 vector |
+
+**12 features per node per step:**
+
+| # | Feature | Normalisation |
+|---|---|---|
+| 0 | Queue length (halting vehicles) | ÷ 50 |
+| 1 | Waiting time | ÷ 300 s |
+| 2 | Vehicle count | ÷ 100 |
+| 3 | Mean speed | ÷ 14 m/s |
+| 4 | Lane occupancy | 0–1 |
+| 5 | Free-speed ratio (speed / max_speed) | 0–1 |
+| 6–9 | Phase one-hot (4 dims) | {0, 1} |
+| 10 | Elapsed green time | ÷ 120 s |
+| 11 | Is-green flag | {0, 1} |
 
 ### Action Space
-- **Type**: MultiDiscrete([4,4,4,4,4,4,4,4,4,4])
-- **Meaning**: Phase selection (0-3) for each of 10 traffic lights
+
+`MultiDiscrete([4] × 12)` — one phase index (0–3) per TLS.
+Invalid phases (yellow, all-red) are blocked in `env.step()` via `_green_phases`;
+the action is silently ignored and the current phase is held.
 
 ### Reward Function
+
 ```python
-# Minimize total waiting time across all controlled lanes
-reward = -total_waiting_time / 1000
+reward = (
+    -total_waiting_time / 1000.0    # dominant signal: minimise wait
+    - total_queue       / 100.0     # queue penalty (fires on sparse demand)
+    + vehicles_arrived  * 0.5       # throughput bonus
+    + mean_speed_ratio  * 0.2       # smooth-flow bonus
+)
 ```
 
-## Performance Metrics
+### TGNN Feature Extractor
 
-### Model Performance (ppo_kathmandu_final.zip)
-| Metric | Value | Baseline (Random) |
-|--------|-------|-------------------|
-| Average Speed | 20-31 km/h | 15-20 km/h |
-| Total Waiting Time | ~4,500s | ~8,000s |
-| Vehicle Throughput | ~7,777 vehicles | ~5,000 vehicles |
-| Halting Vehicles | 48-120 | 80-150 |
-| Reward | -4.5 to -26.3 | -15 to -40 |
+```
+Input (B, 5808)
+  → slice history: (B, 5760) → reshape (10, B×48, 12)
+  → fc_in: Linear(12→32) + ReLU + LayerNorm
+  → GRU(32→32, batch_first=False): take last step  →  (B×48, 32)
+  → residual + LayerNorm
+  → [build torch_geometric Batch: B disconnected graphs of 48 nodes]
+  → GATConv(32 → 32, heads=2, concat=True) + ReLU + LayerNorm  →  (B×48, 64)
+  → per-TLS mean-pool (4 nodes → 1)  →  (B, 12, 64)
+  → flatten  →  (B, 768)
+```
 
-### Training Performance
+### PPO Hyperparameters
+
+| Param | Value |
+|---|---|
+| n_steps | 2 048 |
+| batch_size | 64 |
+| n_epochs | 10 |
+| learning_rate | 3e-4 |
+| gamma | 0.99 |
+| gae_lambda | 0.95 |
+| clip_range | 0.2 |
+| ent_coef | 0.01 |
+
+---
+
+## Evaluation Results (5 policies × 5 seeds × 600 steps)
+
+| Policy | Total Reward | Avg Wait (s) | Throughput | vs Fixed |
+|---|---|---|---|---|
+| Fixed Time | −7 896 ± 269 | 329 ± 11 | 1 038 ± 51 | baseline |
+| Random | −5 019 ± 1 075 | 209 ± 45 | 1 049 ± 45 | +36% |
+| Max Pressure | −11 603 ± 197 | 483 ± 8 | 1 033 ± 52 | −47% |
+| **RL (stoch.)** | **−5 418 ± 1 131** | **226 ± 47** | **1 132 ± 18** | **+31%** |
+| RL (det.) | −55 690 ± 9 345 | 2 320 ± 389 | 1 019 ± 54 | −605% |
+
+**Key findings:**
+- RL (stochastic) achieves **+31% reward** and **+9% throughput** vs the untuned fixed-time baseline.
+- Paired permutation test: **p = 0.062** (borderline; n=5 seeds gives a resolution floor of 1/32 ≈ 0.031).
+- RL (stochastic) and random are close in absolute reward (−5 418 vs −5 019) because demand
+  is too sparse — both policies see near-zero queues and any phase choice produces similar wait times.
+- RL (deterministic) collapses: greedy argmax freezes each signal on a single phase (often
+  yellow/all-red) for the entire episode because the policy has no memory of which phase it is
+  already in.  This is a known limitation; the fix is `sb3-contrib MaskablePPO`.
+
+See `results/evaluation_report.md` for the full failure-mode analysis.
+
+---
+
+## Performance & Hardware Notes
+
 | Metric | Value |
-|--------|-------|
-| Simulation FPS | 4-5 FPS |
-| Training speed | ~0.17-0.2 steps/sec |
-| 50K steps time | ~40-60 minutes |
-| 100K steps time | ~80-120 minutes |
+|---|---|
+| Training speed | ~0.17–0.2 steps/s (CPU-bound: SUMO/TraCI) |
+| 500 K steps wall-clock | ~4–6 h (Colab, 12 SubprocVecEnv workers) |
+| Net parse time (cold) | ~30–60 s (307 MB .net.xml, OS page cache) |
+| Demo startup time | ~15–30 s (warm cache), ~60–90 s (cold) |
+| TraCI calls per step | ~5 simulation steps × subscription batch (no per-lane round-trips) |
 
-**Note**: Training is SUMO/TraCI-bound, not GPU-bound. Each RL step requires ~200 TraCI calls, which is the primary bottleneck.
+Training is **SUMO/TraCI-bound, not GPU-bound**.  Running `--n-workers` above the
+number of physical CPU cores provides no benefit and will heat up the laptop.
+For local testing use `--n-workers 2`; for Colab use `--n-workers 12`.
+
+---
 
 ## Troubleshooting
 
-### Common Issues
-
-**1. TraCI port conflicts**
 ```bash
-# Clean up stale processes
-pkill -f "sumo"
-pkill -f "demo_web"
-pkill -f "train"
+# Kill stale SUMO processes
+pkill -f "sumo"; pkill -f "demo_web"
+
+# Check model loads
+python3 -c "
+from stable_baselines3 import PPO
+m = PPO.load('results/defense/models_tgnn/ppo_kathmandu_parallel_final.zip')
+print('OK — obs space:', m.observation_space.shape)
+"
+
+# Check environment resets
+python3 -c "
+from env.sumo_env import KathmanduTrafficEnv
+e = KathmanduTrafficEnv(port=55999, max_steps=2)
+obs, _ = e.reset(seed=0)
+print('obs shape:', obs.shape)  # should be (5808,)
+e.close()
+"
 ```
 
-**2. Model not loading**
-```bash
-# Verify model exists
-ls -lh results/models/*.zip
-
-# Verify model path is correct
-python3 -c "from stable_baselines3 import PPO; model = PPO.load('results/models/ppo_kathmandu_final.zip'); print('Model loaded')"
-```
-
-**3. SUMO not found**
-```bash
-# Verify SUMO_HOME is set
-echo $SUMO_HOME
-
-# Verify sumo binary exists
-which sumo
-```
-
-**4. Web dashboard not showing map**
-```bash
-# This was fixed - ensure you're using the latest demo_web.py
-# The fix: get_roads_json() now returns ALL network edges, not just TLS edges
-```
-
-### Debug Mode
-
-Enable verbose output for debugging:
-```bash
-# For training
-python3 scripts/train_city.py 2>&1 | tee train.log
-
-# For dashboard
-python3 scripts/demo_web.py --model results/models/ppo_kathmandu_final.zip --steps 100 2>&1 | tee dashboard.log
-```
-
-## Cleanup
-
-### Kill All Processes
-```bash
-# Kill SUMO processes
-pkill -f "sumo"
-
-# Kill Python processes
-pkill -f "demo_web"
-pkill -f "train"
-pkill -f "visualize_sumo"
-```
-
-### Remove Generated Files
-```bash
-# Remove temporary files
-rm -f data/trips.xml data/rou.xml tripinfo.xml
-
-# Remove old models (keep only the best)
-ls -t results/models/*.zip | tail -n +6 | xargs rm -f
-```
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes (`git commit -am 'Add some feature'`)
-4. Push to the branch (`git push origin feature/your-feature`)
-5. Open a Pull Request
-
-## License
-
-This project is licensed under the MIT License.
+---
 
 ## References
 
-- **SUMO**: https://www.eclipse.org/sumo
-- **Stable Baselines3**: https://stable-baselines3.readthedocs.io
-- **PPO Paper**: Schulman et al., "Proximal Policy Optimization Algorithms" (2017)
-- **Kathmandu Traffic Study**: JICA Kathmandu Valley Traffic Study (2020)
-- **DoTM**: Department of Transport Management, Nepal
-- **KMC**: Kathmandu Metropolitan City
-
-## Contact
-
-For questions or issues, please open a GitHub issue.
-# traffic_management_system
+- Schulman et al., "Proximal Policy Optimization Algorithms", arXiv 2017
+- Veličković et al., "Graph Attention Networks", ICLR 2018
+- Wang et al., "STMARL: A Spatio-Temporal Multi-Agent RL Approach for Cooperative
+  Traffic Light Control", IEEE TMC 2022
+- Eclipse SUMO — https://www.eclipse.org/sumo
+- Stable Baselines3 — https://stable-baselines3.readthedocs.io
+- PyTorch Geometric — https://pytorch-geometric.readthedocs.io
+- JICA Kathmandu Valley Traffic Study, 2020
