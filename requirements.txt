@@ -1,0 +1,13 @@
+stable-baselines3>=2.3
+torch>=2.1
+torch-geometric>=2.5
+gymnasium>=0.29
+traci
+sumolib
+eclipse-sumo
+numpy
+psutil
+streamlit
+plotly
+pandas
+matplotlib

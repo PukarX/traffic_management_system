@@ -14,3 +14,5 @@ results/mon_mlp/
 results/mon_tgnn/
 results/defense/models_*/
 colab_*.ipynb
+mine/*
+mine
