@@ -184,46 +184,96 @@ body{font-family:'Outfit',system-ui,-apple-system,sans-serif;background:var(--bg
 .arch-row .at span{font-size:10px;color:var(--faint);line-height:1.35;display:block;margin-top:1px}
 
 /* ===== AI SAFETY ===== */
-#safety-banner{display:flex;align-items:center;gap:12px;padding:14px 15px;border-radius:var(--r-lg);
-  border:1px solid rgba(34,197,94,.32);background:rgba(34,197,94,.09)}
-#safety-banner.warn{border-color:rgba(245,165,36,.42);background:rgba(245,165,36,.1)}
-#safety-banner.manual{border-color:rgba(129,140,248,.42);background:rgba(129,140,248,.1)}
-#safety-banner .sb-ring{width:12px;height:12px;border-radius:50%;background:var(--go);flex-shrink:0;
-  animation:sbpulse 2.6s infinite}
-#safety-banner.warn .sb-ring{background:var(--wait);animation-name:sbpulseW}
-#safety-banner.manual .sb-ring{background:var(--accent-2);animation:none;box-shadow:0 0 10px var(--accent-2)}
-@keyframes sbpulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.45)}70%{box-shadow:0 0 0 12px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
-@keyframes sbpulseW{0%{box-shadow:0 0 0 0 rgba(245,165,36,.5)}70%{box-shadow:0 0 0 12px rgba(245,165,36,0)}100%{box-shadow:0 0 0 0 rgba(245,165,36,0)}}
-#safety-banner .sb-txt b{font-size:12.5px;font-weight:800;letter-spacing:.03em;display:block}
-#safety-banner .sb-txt span{font-size:10px;color:var(--muted);display:block;margin-top:2px;line-height:1.4}
+:root{--sf-ok:#22c55e; --sf-warn:#f5a524; --sf-man:#818cf8;}
 
-.sf-mode{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:10px}
-.sf-mode b{font-family:var(--mono);font-size:11px;letter-spacing:.05em}
-.sf-mode b.ai{color:var(--go)} .sf-mode b.man{color:var(--accent-2)}
+/* hero banner with shield gauge */
+#safety-banner{display:flex;align-items:center;gap:15px;padding:16px 16px;border-radius:var(--r-lg);
+  border:1px solid rgba(34,197,94,.34);background:
+    radial-gradient(120% 140% at 0% 0%,rgba(34,197,94,.16),transparent 60%),var(--surface)}
+#safety-banner.warn{border-color:rgba(245,165,36,.44);
+  background:radial-gradient(120% 140% at 0% 0%,rgba(245,165,36,.17),transparent 60%),var(--surface)}
+#safety-banner.manual{border-color:rgba(129,140,248,.44);
+  background:radial-gradient(120% 140% at 0% 0%,rgba(129,140,248,.17),transparent 60%),var(--surface)}
+.sb-gauge{position:relative;width:56px;height:56px;flex-shrink:0}
+.sb-gauge svg{width:56px;height:56px;transform:rotate(-90deg)}
+.sb-gauge .g-track{fill:none;stroke:var(--surface-3);stroke-width:5}
+.sb-gauge .g-arc{fill:none;stroke:var(--sf-ok);stroke-width:5;stroke-linecap:round;
+  transition:stroke-dashoffset .6s ease,stroke .3s}
+#safety-banner.warn .sb-gauge .g-arc{stroke:var(--sf-warn)}
+#safety-banner.manual .sb-gauge .g-arc{stroke:var(--sf-man)}
+.sb-gauge .g-ico{position:absolute;inset:0;display:grid;place-items:center;color:var(--sf-ok)}
+#safety-banner.warn .sb-gauge .g-ico{color:var(--sf-warn)}
+#safety-banner.manual .sb-gauge .g-ico{color:var(--sf-man)}
+.sb-gauge .g-ico svg{width:20px;height:20px;transform:none}
+.sb-gauge.pulse .g-ico{animation:sbpulse 2.4s infinite}
+@keyframes sbpulse{0%,100%{filter:drop-shadow(0 0 0 currentColor)}50%{filter:drop-shadow(0 0 6px currentColor)}}
+.sb-txt{flex:1;min-width:0}
+.sb-txt b{font-size:13px;font-weight:800;letter-spacing:.02em;display:block}
+.sb-txt span{font-size:10px;color:var(--muted);display:block;margin-top:3px;line-height:1.45}
+.sb-spark{display:flex;align-items:flex-end;gap:2px;height:16px;margin-top:7px}
+.sb-spark i{width:3px;border-radius:2px;background:var(--sf-warn);opacity:.85;min-height:2px}
 
-.sf-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-.sf-cell{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:10px 5px;text-align:center;transition:.2s}
-.sf-cell.hot{border-color:rgba(245,165,36,.55);background:rgba(245,165,36,.09)}
-.sf-cell i{display:block;font-style:normal;font-size:7.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
-.sf-cell b{font-family:var(--mono);font-size:19px;font-weight:600;display:block;margin-top:2px;font-variant-numeric:tabular-nums}
-.sf-cell.hot b{color:var(--wait)}
-.sf-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px}
-.sf-chip{font-size:9px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--surface-3);color:var(--muted)}
+/* corridor safety strip */
+.sf-strip{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px}
+.sf-strip::-webkit-scrollbar{height:0}
+.sf-node{flex:1;min-width:44px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;
+  padding:8px 5px;text-align:center;transition:.2s}
+.sf-node .nm{font-size:8px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.sf-node .st{font-size:7.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;margin-top:3px;
+  color:var(--sf-ok);display:block}
+.sf-node.warn{border-color:rgba(245,165,36,.55);background:rgba(245,165,36,.1)}
+.sf-node.warn .st{color:var(--sf-warn)}
+.sf-node.stall{border-color:rgba(244,63,94,.6);background:rgba(244,63,94,.1)}
+.sf-node.stall .st{color:var(--stop)}
+.sf-node.man{border-color:rgba(129,140,248,.55);background:rgba(129,140,248,.1)}
+.sf-node.man .st{color:var(--sf-man)}
 
+.sf-mode{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:11px}
+.sf-mode b{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:3px 9px;border-radius:7px}
+.sf-mode b.ai{color:var(--sf-ok);background:rgba(34,197,94,.13)}
+.sf-mode b.man{color:var(--sf-man);background:rgba(129,140,248,.14)}
+
+/* intervention rows */
+.sf-int{display:flex;flex-direction:column}
+.sf-int .row{display:flex;align-items:center;gap:11px;padding:10px 0}
+.sf-int .row+.row{border-top:1px solid var(--line)}
+.sf-int .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;
+  background:var(--surface-2);color:var(--faint);transition:.2s}
+.sf-int .ic svg{width:15px;height:15px}
+.sf-int .row.hot .ic{background:rgba(245,165,36,.16);color:var(--sf-warn)}
+.sf-int .tx{flex:1;min-width:0}
+.sf-int .tx b{font-size:11.5px;font-weight:700;display:block}
+.sf-int .tx span{font-size:9.5px;color:var(--faint);display:block;margin-top:1px}
+.sf-int .now{font-family:var(--mono);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;
+  color:var(--faint);flex-shrink:0;min-width:26px;text-align:right}
+.sf-int .row.hot .now{color:var(--sf-warn)}
+
+/* envelope */
 .sf-env{display:flex;flex-direction:column}
-.sf-env .row{display:flex;align-items:center;gap:9px;font-size:11px;padding:9px 0}
+.sf-env .row{display:flex;align-items:center;gap:10px;font-size:11px;padding:9px 0}
 .sf-env .row+.row{border-top:1px solid var(--line)}
-.sf-env .ck{width:16px;height:16px;border-radius:5px;background:rgba(34,197,94,.16);color:var(--go);
-  display:grid;place-items:center;flex-shrink:0;font-size:10px;font-weight:900}
-.sf-env .lbl{flex:1;color:var(--muted);line-height:1.35}
-.sf-env .val{font-family:var(--mono);font-size:10.5px;color:var(--text);text-align:right;flex-shrink:0}
+.sf-env .ic{width:22px;height:22px;border-radius:6px;background:var(--surface-2);color:var(--muted);
+  display:grid;place-items:center;flex-shrink:0}
+.sf-env .ic svg{width:13px;height:13px}
+.sf-env .lbl{flex:1;color:var(--muted);line-height:1.3}
+.sf-env .pill{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.04em;
+  padding:3px 8px;border-radius:999px;flex-shrink:0;
+  color:var(--sf-ok);background:rgba(34,197,94,.13);border:1px solid rgba(34,197,94,.28)}
+.sf-env .pill.off{color:var(--faint);background:var(--surface-2);border-color:var(--line)}
 
-#sf-events{display:flex;flex-direction:column;max-height:230px;overflow-y:auto}
-.sf-ev{display:flex;gap:9px;font-size:10.5px;padding:8px 0;line-height:1.35}
-.sf-ev+.sf-ev{border-top:1px solid var(--line)}
-.sf-ev .t{font-family:var(--mono);color:var(--faint);flex-shrink:0}
-.sf-ev.warn .m{color:var(--wait)} .sf-ev.ok .m{color:var(--go)}
-.sf-ev-empty{font-size:10px;color:var(--faint);padding:6px 0}
+/* timeline */
+#sf-events{display:flex;flex-direction:column;max-height:240px;overflow-y:auto;padding-left:4px}
+.sf-ev{position:relative;padding:7px 0 7px 20px;font-size:10.5px;line-height:1.4}
+.sf-ev::before{content:"";position:absolute;left:3px;top:0;bottom:0;width:1.5px;background:var(--line)}
+.sf-ev::after{content:"";position:absolute;left:0;top:11px;width:8px;height:8px;border-radius:50%;
+  background:var(--faint);border:2px solid var(--bg-2)}
+.sf-ev:first-child::before{top:11px}
+.sf-ev:last-child::before{bottom:auto;height:11px}
+.sf-ev.warn::after{background:var(--sf-warn)} .sf-ev.ok::after{background:var(--sf-ok)}
+.sf-ev .t{font-family:var(--mono);color:var(--faint);margin-right:7px}
+.sf-ev.warn .m{color:var(--sf-warn)} .sf-ev.ok .m{color:var(--sf-ok)}
+.sf-ev-empty{font-size:10px;color:var(--faint);padding:6px 0 6px 20px}
 
 #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(14px);
   background:var(--surface-2);border:1px solid var(--accent);color:var(--text);font-size:12px;font-weight:700;
@@ -326,13 +376,30 @@ body{font-family:'Outfit',system-ui,-apple-system,sans-serif;background:var(--bg
       <!-- ===== AI SAFETY ===== -->
       <div id="pane-safety" class="tab-pane">
         <div id="safety-banner">
-          <span class="sb-ring"></span>
-          <span class="sb-txt"><b id="sb-title">Checking guardrails…</b><span id="sb-sub"></span></span>
+          <span class="sb-gauge" id="sb-gauge">
+            <svg viewBox="0 0 56 56">
+              <circle class="g-track" cx="28" cy="28" r="24"/>
+              <circle class="g-arc" id="sb-arc" cx="28" cy="28" r="24"
+                      stroke-dasharray="150.8" stroke-dashoffset="0"/>
+            </svg>
+            <span class="g-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 8.5 8 11 4.6-2.5 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          </span>
+          <span class="sb-txt">
+            <b id="sb-title">Checking guardrails…</b>
+            <span id="sb-sub"></span>
+            <span class="sb-spark" id="sb-spark"></span>
+          </span>
+        </div>
+
+        <div class="card">
+          <div class="sec-label">Corridor safety state</div>
+          <div class="sf-strip" id="sf-strip"></div>
         </div>
 
         <div class="card">
           <div class="sec-label">Control authority</div>
-          <div class="sf-mode"><span>Who is driving the signals</span><b id="sf-mode-val" class="ai">—</b></div>
+          <div class="sf-mode"><span>Signals are driven by</span><b id="sf-mode-val" class="ai">—</b></div>
           <button id="sf-override-btn" class="btn btn-full btn-adaptive" onclick="toggleOverride()">Take manual control</button>
           <div class="hint">Manual control freezes every signal to a fixed-time program — a human
             override that always outranks the adaptive controller. Tap again to hand control back.</div>
@@ -340,17 +407,8 @@ body{font-family:'Outfit',system-ui,-apple-system,sans-serif;background:var(--bg
 
         <div class="card">
           <div class="sec-label">Live interventions</div>
-          <div class="sf-grid">
-            <div class="sf-cell" id="sf-c-clear"><i>Clearance</i><b>0</b></div>
-            <div class="sf-cell" id="sf-c-recover"><i>Recovery</i><b>0</b></div>
-            <div class="sf-cell" id="sf-c-stall"><i>Stalls</i><b>0</b></div>
-            <div class="sf-cell" id="sf-c-unclog"><i>Auto-unclog</i><b>0</b></div>
-          </div>
+          <div class="sf-int" id="sf-int"></div>
           <div class="sf-chips" id="sf-chips"></div>
-          <div class="hint">Guardrail actions the controller has taken: an all-red <b>clearance</b>
-            step before switching between conflicting greens, a forced <b>recovery</b> cycle at a
-            stalled junction, an active <b>stall</b>, and surgical <b>auto-unclog</b> of a jam that
-            will not drain on its own.</div>
         </div>
 
         <div class="card">
@@ -359,7 +417,7 @@ body{font-family:'Outfit',system-ui,-apple-system,sans-serif;background:var(--bg
         </div>
 
         <div class="card">
-          <div class="sec-label">Recent safety events</div>
+          <div class="sec-label">Safety timeline</div>
           <div id="sf-events"><div class="sf-ev-empty">No safety events yet.</div></div>
         </div>
       </div>
@@ -698,33 +756,84 @@ function renderOverride(disabled){
 
 // ===== AI Safety panel =====
 function jName(i){ const p = PLACES.find(x => x.id === i); return p ? p.name : ('J' + (i + 1)); }
+function jShort(i){ const n = jName(i).replace(/\s*\(P\d\)\s*/,'').trim();
+  return n.length > 9 ? n.split(/\s+/)[0].slice(0, 9) : n; }
+
+const SF_ICO = {
+  clear:'<path d="M6 4h12M6 12h12M6 20h12"/>',
+  recover:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+  stall:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  unclog:'<path d="M3 6h18M6 6v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6M9 3h6"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  hourglass:'<path d="M6 3h12M6 21h12M6 3c0 4 3 5 6 9 3-4 6-5 6-9M6 21c0-4 3-5 6-9 3 4 6 5 6 9"/>',
+  scale:'<path d="M12 3v18M5 7h14M5 7 2 13a4 4 0 0 0 6 0zM19 7l-3 6a4 4 0 0 0 6 0z"/>',
+  hand:'<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-3a2 2 0 0 0-4 0"/>',
+  net:'<path d="M12 2 4 5v6c0 5 3.4 8.5 8 11 4.6-2.5 8-6 8-11V5z"/>',
+};
+const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+
+let sfPolls = 0, sfNominal = 0, sfSpark = [];
+const SF_CIRC = 150.796;   // 2·π·24
 
 function renderSafety(s, events){
   const sf = s && s.safety;
   if (!sf) return;
-  const env = sf.envelope || {};
+  const env = sf.envelope || {}, c = sf.counts || {};
   const clearing = sf.clearing_junctions || [], recovering = sf.recovering_junctions || [];
   const stalled = sf.stalled_junctions || [], manual = sf.manual_junctions || [];
   const nAct = clearing.length + recovering.length + stalled.length;
+  const state = sf.mode === 'manual' ? 'manual' : (nAct > 0 ? 'warn' : 'ok');
 
+  // rolling "integrity" — fraction of this session's polls spent inside the envelope
+  sfPolls++;
+  if (state === 'ok') sfNominal++;
+  const integ = Math.round(sfNominal / sfPolls * 100);
+  sfSpark.push(nAct); if (sfSpark.length > 44) sfSpark.shift();
+
+  // ── hero banner + gauge ──
   const banner = $('safety-banner');
-  if (sf.mode === 'manual'){
-    banner.className = 'manual';
-    setText('sb-title', 'MANUAL OVERRIDE ACTIVE');
+  banner.className = state === 'ok' ? '' : state;
+  const gauge = $('sb-gauge');
+  if (gauge) gauge.classList.toggle('pulse', state !== 'manual');
+  const arc = $('sb-arc');
+  if (arc) arc.setAttribute('stroke-dashoffset', (SF_CIRC * (1 - integ / 100)).toFixed(1));
+
+  if (state === 'manual'){
+    setText('sb-title', 'MANUAL OVERRIDE · HUMAN IN CONTROL');
     setText('sb-sub', (manual.length === 0 || manual.length >= PLACES.length
-      ? 'All signals' : manual.map(jName).join(', ')) + ' on fixed-time — human is in control');
+      ? 'Every signal' : manual.map(jShort).join(', ')) + ' held on fixed-time.');
   } else if (nAct > 0){
-    banner.className = 'warn';
-    setText('sb-title', nAct + ' SAFETY INTERVENTION' + (nAct === 1 ? '' : 'S') + ' ACTIVE');
-    setText('sb-sub', 'Guardrails engaged — the controller is holding the corridor safe while it recovers');
+    setText('sb-title', nAct + ' GUARDRAIL' + (nAct === 1 ? '' : 'S') + ' ENGAGED · ' + integ + '% IN ENVELOPE');
+    setText('sb-sub', 'The controller is holding the corridor safe while it recovers.');
   } else {
-    banner.className = '';
-    setText('sb-title', 'ALL GUARDRAILS NOMINAL');
-    setText('sb-sub', 'Adaptive control operating inside its safety envelope');
+    setText('sb-title', 'ALL GUARDRAILS NOMINAL · ' + integ + '% IN ENVELOPE');
+    setText('sb-sub', 'Adaptive control operating inside its safety envelope.');
+  }
+  const spk = $('sb-spark');
+  if (spk){
+    const mx = Math.max(1, ...sfSpark);
+    spk.innerHTML = sfSpark.map(v =>
+      `<i style="height:${Math.max(2, v / mx * 16)}px;opacity:${v ? .9 : .28}"></i>`).join('');
   }
 
+  // ── corridor safety strip ──
+  const strip = $('sf-strip');
+  if (strip && PLACES.length){
+    const cls = i => manual.includes(i) ? 'man'
+      : stalled.includes(i) ? 'stall'
+      : (clearing.includes(i) || recovering.includes(i)) ? 'warn' : '';
+    const lbl = i => manual.includes(i) ? 'manual'
+      : stalled.includes(i) ? 'stall'
+      : clearing.includes(i) ? 'clearing'
+      : recovering.includes(i) ? 'recovery' : 'nominal';
+    strip.innerHTML = PLACES.slice().sort((a, b) => a.id - b.id).map(p =>
+      `<div class="sf-node ${cls(p.id)}"><span class="nm">${jShort(p.id)}</span><span class="st">${lbl(p.id)}</span></div>`
+    ).join('');
+  }
+
+  // ── control authority ──
   const mv = $('sf-mode-val');
-  mv.textContent = sf.mode === 'manual' ? 'MANUAL — human' : 'ADAPTIVE — AI';
+  mv.textContent = sf.mode === 'manual' ? 'MANUAL · human' : 'ADAPTIVE · AI';
   mv.className = sf.mode === 'manual' ? 'man' : 'ai';
   const ob = $('sf-override-btn');
   ob.className = 'btn btn-full ' + (sf.mode === 'manual' ? 'btn-fixed' : 'btn-adaptive');
@@ -732,32 +841,37 @@ function renderSafety(s, events){
     ? '⏸  Manual override — tap to hand back to adaptive'
     : '✋  Take manual control (fixed-time)';
 
-  const cell = (id, n) => { const el = $(id); if (!el) return;
-    el.querySelector('b').textContent = n; el.classList.toggle('hot', n > 0); };
-  cell('sf-c-clear', clearing.length);
-  cell('sf-c-recover', recovering.length);
-  cell('sf-c-stall', stalled.length);
-  cell('sf-c-unclog', sf.auto_unclogs || 0);
+  // ── live interventions ──
+  const irow = (ico, name, desc, now, total) =>
+    `<div class="row${now > 0 ? ' hot' : ''}"><span class="ic">${svg(SF_ICO[ico])}</span>`
+    + `<span class="tx"><b>${name}</b><span>${desc}${total != null ? ' · ' + total + ' this run' : ''}</span></span>`
+    + `<span class="now">${now}</span></div>`;
+  $('sf-int').innerHTML =
+      irow('clear', 'All-red clearance', 'before conflicting greens', clearing.length, c.clearance_steps || 0)
+    + irow('recover', 'Stall recovery', 'demand-aware round-robin flush', recovering.length, c.recovery_cycles || 0)
+    + irow('stall', 'Active stalls', 'queue held, not draining', stalled.length, null)
+    + irow('unclog', 'Auto-unclog', 'surgical jam clear', 0, sf.auto_unclogs || 0);
 
   const chips = [];
-  clearing.forEach(i => chips.push(`<span class="sf-chip">${jName(i)} · clearing</span>`));
-  recovering.forEach(i => chips.push(`<span class="sf-chip">${jName(i)} · recovery</span>`));
-  stalled.forEach(i => chips.push(`<span class="sf-chip">${jName(i)} · stall</span>`));
+  clearing.forEach(i => chips.push(`<span class="sf-chip">${jShort(i)} · clearing</span>`));
+  recovering.forEach(i => chips.push(`<span class="sf-chip">${jShort(i)} · recovery</span>`));
+  stalled.forEach(i => chips.push(`<span class="sf-chip">${jShort(i)} · stall</span>`));
   $('sf-chips').innerHTML = chips.join('');
 
-  const c = sf.counts || {};
-  const rows = [
-    ['Minimum green — no strobing', (env.min_green_s ?? '–') + ' s'],
-    ['Maximum green — corridor / cross', (env.max_green_corridor_s ?? '–') + ' / ' + (env.max_green_cross_s ?? '–') + ' s'],
-    ['All-red clearance before conflicting greens', env.all_red_clearance ? 'on · ' + (c.clearance_steps || 0) + ' used' : 'off'],
-    ['Minimum-service — no starved approach', env.min_service ? '≤ ' + (env.starve_guard_s ?? '–') + ' s · ' + (c.min_service || 0) + ' used' : 'standby'],
-    ['Demand-aware stall recovery', env.demand_aware_recovery ? 'on · ' + (c.recovery_cycles || 0) + ' cycles' : 'off'],
-    ['Auto-unclog safety net', 'armed · ' + (sf.auto_unclogs || 0) + ' fired'],
-    ['Human override to fixed-time', 'always available'],
-  ];
-  $('sf-env').innerHTML = rows.map(([l, v]) =>
-    `<div class="row"><span class="ck">✓</span><span class="lbl">${l}</span><span class="val">${v}</span></div>`).join('');
+  // ── safety envelope ──
+  const erow = (ico, l, val, on) =>
+    `<div class="row"><span class="ic">${svg(SF_ICO[ico])}</span><span class="lbl">${l}</span>`
+    + `<span class="pill${on ? '' : ' off'}">${val}</span></div>`;
+  $('sf-env').innerHTML =
+      erow('clock', 'Minimum green — no strobing', (env.min_green_s ?? '–') + ' s', true)
+    + erow('hourglass', 'Maximum green — corridor / cross', (env.max_green_corridor_s ?? '–') + '/' + (env.max_green_cross_s ?? '–') + ' s', true)
+    + erow('clear', 'All-red clearance', env.all_red_clearance ? (c.clearance_steps || 0) + ' used' : 'off', !!env.all_red_clearance)
+    + erow('scale', 'Minimum-service — no starved approach', env.min_service ? '≤ ' + (env.starve_guard_s ?? '–') + ' s' : 'standby', !!env.min_service)
+    + erow('recover', 'Demand-aware stall recovery', env.demand_aware_recovery ? (c.recovery_cycles || 0) + ' cyc' : 'off', !!env.demand_aware_recovery)
+    + erow('net', 'Auto-unclog safety net', 'armed', true)
+    + erow('hand', 'Human override to fixed-time', 'available', true);
 
+  // ── timeline ──
   const host = $('sf-events');
   if (Array.isArray(events) && events.length){
     host.innerHTML = events.map(e => {
