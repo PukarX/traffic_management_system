@@ -31,6 +31,7 @@ diagnosis and what was changed, one section per commit.
 | `fix(demo): demand-aware stall recovery` (Bug 7) | `scripts/demo_web.py` — `--smart-recovery` (default on) |
 | `fix(demo): geometry-derived corridor phase` (Bug 8) | `scripts/demo_web.py` — `--corridor-align` (default on) |
 | `tune(demo): lower _auto_unclog trigger` | `scripts/demo_web.py` — `_BIGQ_ON` 30→20 so the safety net reaches the Thapathali queue band |
+| `fix(demo): --demo preset free-flows (FIX_PLAN P0-5)` | `scripts/demo_web.py` — `--demo` now `--peak-vph 3200` / `--traffic-scale 0.22` (was 5000 / 0.30, above corridor capacity) |
 | Bugs 4 & 6 | no code change — see **Deferred** |
 
 ## Verification method
@@ -479,6 +480,49 @@ Thapathali mega-signal keeps a small residual, which would need a `corridor.json
 rebuild (real per-phase geometry) to remove entirely.
 
 ---
+
+## `--demo` preset lowered so the baseline free-flows (FIX_PLAN P0-5)
+
+The `--demo` preset hard-coded `--peak-vph 5000` + `--traffic-scale 0.30` — a
+sustained load **above the corridor's discharge capacity**, so `python3
+scripts/demo_web.py --demo` gridlocked no matter how good the signal logic was.
+That is exactly what `FIX_PLAN_gridlock_and_signals.md` **P0-5** says to fix:
+*"Lower default sustained demand to the rate the corridor clears… Baseline must
+free-flow."*
+
+### Change (`scripts/demo_web.py`)
+
+`--demo` preset: `--peak-vph` **5000 → 3200** (same as the non-demo default —
+"the rate these signals clear smoothly"), `--traffic-scale` **0.30 → 0.22**.
+Help text and the `--demo` description updated. Anyone wanting to show
+saturation drags the Peak-hour slider up (still goes to 20 000) or passes
+`--peak-vph` explicitly — nothing about the saturation demo is lost.
+
+Also in the same commit: the opening platoon 140 → 80 (the bigger one spiked the
+fused junctions for ~10 min before the corridor warmed up), and
+`_STUCK_STEPS` 30 → 20 so `_auto_unclog` acts sooner.
+
+### Verification
+
+Pure `python3 scripts/demo_web.py --demo` (no overrides), 678 action steps:
+
+- **0 crashes**, corridor-wide `max_queue` 16, only 1 `_auto_unclog` over the run.
+- halted oscillates 15–31 (steady-state ~25) after a ~10-min opening transient
+  that self-clears (wait 1617 → 566 by step 360).
+- Per-junction at step 678: idx 0,1,3,4,7 = **0**; New Baneshwor = 4; Thapathali
+  = 3; **Thapathali South = 16 (`stall=False`)**.
+- Before (`--demo` = 5000 veh/h): 3+ junctions **permanently** stalled at 20–34,
+  corridor-wide queue 40+ — the full-segment red jam in the report screenshot.
+
+### The one residual — Thapathali South (idx 5)
+
+It holds ~16 even at design demand with the right corridor phase. That signal is
+`cluster_…_#5more` — `netconvert` merged ~9 OSM nodes into one 8-phase TLS with
+cramped internal edges, so vehicles cannot physically clear the junction
+*interior* on green regardless of timing. Removing that residual needs a
+network rebuild (don't-join those nodes, or hand-fix the geometry) — a much
+larger change than this branch, and it would also mean regenerating
+`data/corridor.json`.
 
 ## Deferred — no code change on this branch
 

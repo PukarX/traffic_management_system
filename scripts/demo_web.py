@@ -113,7 +113,7 @@ _bigq_since: dict = {}             # junction idx -> step its queue first got st
 # (~20-25) under peak demand, so the safety net never fired for them. Lowered so a
 # junction held in that band gets its jam head surgically cleared.
 _BIGQ_ON, _BIGQ_OFF = 20, 12      # queue enters / leaves the "stuck" band
-_STUCK_STEPS = 30                 # a queue stuck > this many action-steps (~2.5 min) is cleared
+_STUCK_STEPS = 20                 # a queue stuck > this many action-steps (~1.7 min) is cleared
 
 # ── One-shot vehicle bursts (the "add N vehicles now" buttons) ────────────────
 # The HTTP thread only appends requests here; the sim thread drains + injects
@@ -1256,18 +1256,18 @@ def main():
                     help="Preset for a ~10-minute live walkthrough: watchable pace, "
                          "a busy corridor from the first few seconds, and a load the "
                          "corridor visibly works at. Equivalent to --speed 7 "
-                         "--traffic-scale 0.30 --peak-vph 5000 plus a starting "
+                         "--traffic-scale 0.22 --peak-vph 3200 plus a starting "
                          "platoon; anything you also pass overrides it.")
     ap.add_argument("--port", type=int, default=8888, help="Web server port")
     ap.add_argument("--traciport", type=int, default=None,
                     help="TraCI port (auto-selected if omitted)")
     ap.add_argument("--traffic-scale", type=float, default=None,
-                    help="Scale on the base route-file demand (default 0.16, or 0.30 "
+                    help="Scale on the base route-file demand (default 0.16, or 0.22 "
                          "with --demo). The base file front-loads ~9,600 vehicles in "
                          "10 min then goes silent — the sustained load is --peak-vph.")
     ap.add_argument("--peak-vph", type=int, default=None,
                     help="Sustained peak-hour demand fed through the corridor, "
-                         "vehicles/hour (default 3200, or 5000 with --demo — the rate "
+                         "vehicles/hour (default 3200, incl. --demo — the rate "
                          "these signals clear smoothly). Self-throttles globally and "
                          "per-junction, and an auto-unclog frees any junction that "
                          "stays jammed. The real 9–11 am volume (~18k / 2 h ≈ 9000/h) "
@@ -1322,16 +1322,19 @@ def main():
     # resolve the pace/demand knobs — --demo bumps the ones you didn't set yourself
     args.speed = args.speed if args.speed is not None else (7.0 if args.demo else 15.0)
     args.traffic_scale = (args.traffic_scale if args.traffic_scale is not None
-                          else (0.30 if args.demo else 0.16))
+                          else (0.22 if args.demo else 0.16))
     args.peak_vph = (args.peak_vph if args.peak_vph is not None
-                     else (5000 if args.demo else 3200))
+                     else (3200 if args.demo else 3200))
 
     junctions = load_corridor_junctions()
     if not junctions:
         print("FATAL: data/corridor.json not found — run scripts/build_corridor.py first")
         return
     if args.demo:
-        _burst_queue.append(("ALL", 140))     # start with a platoon so it's busy at 0:00
+        _burst_queue.append(("ALL", 80))      # start with a platoon so it's busy at 0:00
+                                              # (was 140 — the bigger platoon spiked
+                                              # the fused junctions for ~10 min before
+                                              # the corridor warmed up)
         print("""
 ━━━ DEMO MODE · suggested 10-minute walkthrough ━━━━━━━━━━━━━━━━━━━━
  0:00  The map & corridor — adaptive signals, Tinkune → Tripureshwor,
