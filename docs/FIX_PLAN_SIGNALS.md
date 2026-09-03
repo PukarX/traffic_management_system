@@ -29,6 +29,7 @@ diagnosis and what was changed, one section per commit.
 | `fix(demo): per-approach signal state for all junctions` (Bug 3) | `scripts/demo_web.py` — no flag |
 | `fix(env): defaultdict for time_since_last_green` (Bug 5) | `env/sumo_env.py` — unflagged crash fix |
 | `fix(demo): demand-aware stall recovery` (Bug 7) | `scripts/demo_web.py` — `--smart-recovery` (default on) |
+| `fix(demo): geometry-derived corridor phase` (Bug 8) | `scripts/demo_web.py` — `--corridor-align` (default on) |
 | Bugs 4 & 6 | no code change — see **Deferred** |
 
 ## Verification method
@@ -392,6 +393,73 @@ saturated if corridor inflow genuinely exceeds their discharge rate (spillback
 fills the junction box, so green does not clear it). Bug 7 stops the controller
 from *wasting* green on empty phases; it does not add capacity. The
 `_auto_unclog` safety net (`_BIGQ_ON = 30`) still catches a truly stuck junction.
+
+---
+
+## Bug 8 — corridor phase mis-identified on the north–south leg
+
+**Path:** live demo. Does not touch `data/corridor.json`. Flag `--corridor-align`
+/ `--no-corridor-align`, **default on**.
+
+### Root cause
+
+`build_corridor.py` sets `corridor_phases = [gi for gi in green_idx if
+phase_axis[gi] == "EW"]` — it assumes the corridor runs east–west. The
+Maitighar → Thapathali → Tripureshwor leg runs roughly **north–south**, so at
+those junctions the EW phases it picks are the *cross* streets. Result at
+Thapathali South (idx 5): `corridor_phases = [4, 6]` (EW, ~0 demand), while the
+real corridor movement is phase 0 (NS). The controller made phase 4/6 the
+rest state with `MAX_GREEN_CORRIDOR` = 45 s and treated the 18-car corridor
+queue on phase 0 as a `MAX_GREEN_CROSS` = 22 s cross street — so the corridor
+never got its proper green share there. This is why idx 5/6 stayed jammed even
+after Bug 7.
+
+### Fix applied (`scripts/demo_web.py`)
+
+In `subscribe()`, when `self.corridor_align`: for each junction, compute the
+compass bearing toward its previous and next corridor neighbour (`self.junctions`
+is in corridor order), and the mean travel bearing of each green phase's served
+approach lanes (`traci.lane.getShape`). A phase is a **corridor phase** if its
+bearing is within 40° of a neighbour bearing. Fall back to the JSON
+`corridor_phases`, then the Bug 1 approach-edge overlap, then all greens.
+`_bearing()` / `_ang_diff()` are new static helpers. `--no-corridor-align`
+keeps the JSON value.
+
+Derivation logged under `DEMO_DEBUG` as `[corridor-phase] <idx> <name>: geo=…
+json=… -> …`. Observed:
+
+| idx | junction | JSON | geometry → used |
+|-----|----------|------|-----------------|
+| 2 | New Baneshwor | `[]` | `[0,1,2,6,8]` |
+| 4 | Maitighar North | `[2]` | `[0,2]` |
+| **5** | **Thapathali South** | **`[4,6]`** (empty EW) | **`[0,2]`** — phase 0 = the 18-car corridor queue |
+| **6** | **Thapathali** | `[0,1,2,6,9]` | `[1,2]` |
+| 0,1,7 | — | — | unchanged (geometry inconclusive or agrees) |
+
+### Verification
+
+`DEMO_DEBUG=1 python3 scripts/demo_web.py --demo --speed 0 --steps 400`, ~180
+steps, `--peak-vph 5000` (the deliberately-oversaturated preset):
+
+- **Thapathali South (idx 5)** stage set is now `[0, 4, 6]` (was `[4, 0, 6]`) —
+  phase 0, the movement that actually queues, is the corridor rest state with
+  `MAX_GREEN_CORRIDOR` = 45 s. `[ctl]` shows `cur=0 … recovery — flushing N (sole
+  demand)` most of the time — the controller now holds green on the real
+  corridor queue instead of cycling an empty EW phase.
+- No crashes; `[corridor-phase]` log matches the table above.
+- **Thapathali (idx 6)** stays backed up (queue ~30) — but its queue is now
+  spread across phases 1/4/8 which *all* carry real demand, and the controller
+  round-robins among exactly those (Bug 7). That junction is genuinely over
+  capacity at 5000 veh/h; Bug 8 fixes which phase gets *priority*, not the
+  junction's throughput.
+
+### Still a capacity limit
+
+`--peak-vph 5000` is above the corridor's clean-flow rate by design (the flag
+help text calls it the "watch it saturate" setting). For a demo where the
+segment should visibly clear, run `--peak-vph 3500` or lower, or pull the
+Peak-hour slider down. `_auto_unclog` also catches a truly stuck junction — see
+the follow-up commit that lowers its trigger to the Thapathali queue band.
 
 ---
 

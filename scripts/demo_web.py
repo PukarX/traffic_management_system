@@ -382,7 +382,7 @@ class QueueActuatedController:
 
     def __init__(self, junctions: list, clearance: bool = True,
                  min_service: bool = False, starve_s: float = 90.0,
-                 smart_recovery: bool = True):
+                 smart_recovery: bool = True, corridor_align: bool = True):
         self.junctions = junctions
         self.by_idx = {j["idx"]: j for j in junctions}
         self.tls_ids = [j["tls_id"] for j in junctions]
@@ -398,6 +398,12 @@ class QueueActuatedController:
         # the blind cycle holds the jammed approach red while empty cross phases
         # get 16-28 s of green each.
         self.smart_recovery = smart_recovery
+        # Bug 8: corridor.json marks the EW phases as corridor_phases, but the
+        # Maitighar->Tripureshwor leg runs N-S — so the controller was giving
+        # 45 s "corridor" green to an empty phase and 22 s "cross" green to the
+        # jammed corridor movement. Re-derive the corridor phase per junction
+        # from the geometry (bearing toward its corridor neighbours).
+        self.corridor_align = corridor_align
         self.starve_steps = max(1, math.ceil(starve_s / DELTA_TIME))
 
         self._lanes_by_tls: dict = {}      # tls -> [controlled lanes] (metrics)
@@ -419,9 +425,37 @@ class QueueActuatedController:
         self._reason: dict = {}            # tls -> human-readable last decision
         self._step: int = 0                # action-step counter
 
+    @staticmethod
+    def _bearing(alon, alat, blon, blat):
+        """Compass bearing a->b, degrees, 0=N 90=E."""
+        dlon = math.radians(blon - alon)
+        la, lb = math.radians(alat), math.radians(blat)
+        y = math.sin(dlon) * math.cos(lb)
+        x = math.cos(la) * math.sin(lb) - math.sin(la) * math.cos(lb) * math.cos(dlon)
+        return math.degrees(math.atan2(y, x)) % 360.0
+
+    @staticmethod
+    def _ang_diff(a, b):
+        d = abs(a - b) % 360.0
+        return min(d, 360.0 - d)
+
     def subscribe(self):
         valid_tls = set(traci.trafficlight.getIDList())
         valid_lanes = set(traci.lane.getIDList())
+
+        # Bug 8: the bearing(s) along which corridor traffic reaches each junction
+        # — i.e. from its previous / next corridor neighbour toward it.
+        _order = sorted(self.junctions, key=lambda jj: jj["idx"])
+        _corr_bearings: dict = {}
+        for k, jj in enumerate(_order):
+            bs = []
+            if k > 0:
+                p = _order[k - 1]
+                bs.append(self._bearing(p["lon"], p["lat"], jj["lon"], jj["lat"]))
+            if k < len(_order) - 1:
+                n = _order[k + 1]
+                bs.append(self._bearing(n["lon"], n["lat"], jj["lon"], jj["lat"]))
+            _corr_bearings[jj["idx"]] = bs
 
         for j in self.junctions:
             tid = j["tls_id"]
@@ -451,7 +485,36 @@ class QueueActuatedController:
 
             axis_json = {int(k): v for k, v in j.get("phase_axis", {}).items()}
             self._phase_axis[tid] = axis_json
-            cj = set(j.get("corridor_phases", [])) & greens
+
+            # Bug 8: re-derive the corridor phase(s) from geometry — the green
+            # phase(s) whose served approaches travel roughly along the corridor
+            # axis at this junction (within 40 deg of a neighbour bearing).
+            cj = set()
+            cbrgs = _corr_bearings.get(j["idx"], [])
+            if self.corridor_align and cbrgs:
+                def _lane_bearing(ln):
+                    try:
+                        sh = traci.lane.getShape(ln)
+                    except traci.TraCIException:
+                        return None
+                    if not sh or len(sh) < 2 or sh[-1] == sh[-2]:
+                        return None
+                    (x1, y1), (x2, y2) = sh[-2], sh[-1]        # SUMO: x=E, y=N
+                    return math.degrees(math.atan2(x2 - x1, y2 - y1)) % 360.0
+                for g in greens:
+                    brs = [b for b in (_lane_bearing(ln) for ln in plane.get(g, ()))
+                           if b is not None]
+                    if not brs:
+                        continue
+                    sx = sum(math.sin(math.radians(b)) for b in brs)
+                    cx = sum(math.cos(math.radians(b)) for b in brs)
+                    pbrg = math.degrees(math.atan2(sx, cx)) % 360.0
+                    if any(self._ang_diff(pbrg, cb) <= 40.0 for cb in cbrgs):
+                        cj.add(g)
+
+            geo_cj = set(cj)
+            if not cj:
+                cj = set(j.get("corridor_phases", [])) & greens
             if not cj:
                 # corridor_phases is [] in corridor.json for the fused signals
                 # (New Baneshwor idx 2, Ring Rd East idx 0). Falling back to the
@@ -467,6 +530,10 @@ class QueueActuatedController:
                     if best is not None and _ovl(best):
                         cj = {best}
             self._corridor_phases[tid] = cj or greens
+            if os.environ.get("DEMO_DEBUG"):
+                print(f"  [corridor-phase] {j['idx']} {j['name']}: "
+                      f"geo={sorted(geo_cj) or '-'}  json={j.get('corridor_phases')}  "
+                      f"-> {sorted(self._corridor_phases[tid])}", flush=True)
 
             jya = {int(k): v for k, v in j.get("yellow_after", {}).items()}
             ya = {}
@@ -1239,6 +1306,14 @@ def main():
                          "jammed approach red while empty cross phases get 16-28 s "
                          "of green. On by default; --no-smart-recovery restores "
                          "the old blind round-robin.")
+    ap.add_argument("--corridor-align", action=argparse.BooleanOptionalAction,
+                    default=True,
+                    help="Bug 8 fix: derive each junction's corridor phase from "
+                         "the geometry (bearing toward its corridor neighbours) "
+                         "instead of corridor.json's east-west assumption, which "
+                         "is wrong on the north-south Maitighar->Tripureshwor leg "
+                         "and made the controller prioritise an empty phase. On "
+                         "by default; --no-corridor-align uses the JSON value.")
     args = ap.parse_args()
 
     # resolve the pace/demand knobs — --demo bumps the ones you didn't set yourself
@@ -1498,7 +1573,8 @@ def main():
     controller = QueueActuatedController(junctions, clearance=args.signal_clearance,
                                          min_service=args.min_service,
                                          starve_s=args.starve_s,
-                                         smart_recovery=args.smart_recovery)
+                                         smart_recovery=args.smart_recovery,
+                                         corridor_align=args.corridor_align)
     controller.subscribe()
 
     if _inject_mode["v"] == "corridor":
