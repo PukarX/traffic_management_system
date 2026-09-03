@@ -440,6 +440,11 @@ class QueueActuatedController:
         self._reason: dict = {}            # tls -> human-readable last decision
         self._step: int = 0                # action-step counter
 
+        # ── AI-safety counters (surfaced to the dashboard "Safety" tab) ──
+        self.n_clearance = 0               # all-red clearance steps inserted
+        self.n_min_service = 0             # starved-phase force-serves
+        self.n_recovery = 0               # stall-recovery cycles entered
+
     @staticmethod
     def _bearing(alon, alat, blon, blat):
         """Compass bearing a->b, degrees, 0=N 90=E."""
@@ -628,6 +633,7 @@ class QueueActuatedController:
             if (active_stalls.get(str(self.idx_of.get(tid)))
                     and self._recover_until.get(tid, 0) <= self._step):
                 self._recover_until[tid] = self._step + self.RECOVER_STEPS
+                self.n_recovery += 1
             self._control(tid)
             if os.environ.get("DEMO_DEBUG"):
                 q = self._queue_by_phase(tid)
@@ -681,6 +687,7 @@ class QueueActuatedController:
                 traci.trafficlight.setRedYellowGreenState(tid, self._allred_state[tid])
                 traci.trafficlight.setPhaseDuration(tid, self.HOLD)
                 self._clearance_active.add(tid)
+                self.n_clearance += 1
                 self._pending[tid] = nxt
                 self._mode[tid] = "yellow"
                 self._phase[tid] = -1        # sentinel: no real phase mid-clearance
@@ -757,6 +764,7 @@ class QueueActuatedController:
                        and self._step - self._last_served[tid].get(s, 0) >= self.starve_steps
                        and q.get(s, 0.0) > 0]
             if starved and self._mode[tid] == "green":
+                self.n_min_service += 1
                 return self._switch(tid, starved[0],
                                     f"min-service → phase {starved[0]}")
 
@@ -843,6 +851,40 @@ class QueueActuatedController:
             "phase_groups": groups,
             "recovering": recovering,
             "switch_reason": self._reason.get(tid, ""),
+        }
+
+    # -- AI-safety telemetry --------------------------------------------------
+    def safety_state(self, disabled: list) -> dict:
+        """The controller's guardrail envelope + live intervention counts, for
+        the dashboard 'AI Safety' tab."""
+        glob = "ALL" in (disabled or [])
+        clearing = sorted(self.idx_of[t] for t in self._clearance_active
+                          if t in self.idx_of)
+        recovering = sorted(self.idx_of[t] for t in self._lanes_by_tls
+                            if self._step < self._recover_until.get(t, 0))
+        manual = sorted(self.idx_of[t] for t in self._lanes_by_tls
+                        if glob or t in (disabled or []))
+        return {
+            "mode": "manual" if (glob or manual) else "adaptive",
+            "manual_junctions": manual,
+            "clearing_junctions": clearing,
+            "recovering_junctions": recovering,
+            # always-on constraints (the "safety envelope")
+            "envelope": {
+                "min_green_s": self.MIN_GREEN,
+                "max_green_corridor_s": self.MAX_GREEN_CORRIDOR,
+                "max_green_cross_s": self.MAX_GREEN_CROSS,
+                "all_red_clearance": bool(self.clearance),
+                "min_service": bool(self.min_service),
+                "starve_guard_s": self.starve_steps * DELTA_TIME,
+                "demand_aware_recovery": bool(self.smart_recovery),
+            },
+            # cumulative interventions this run
+            "counts": {
+                "clearance_steps": self.n_clearance,
+                "min_service": self.n_min_service,
+                "recovery_cycles": self.n_recovery,
+            },
         }
 
 
@@ -1870,7 +1912,12 @@ def main():
                     "tls": len(junctions),
                     "last_reward": round(last_reward, 2),
                     "progress": round(step / args.steps * 100.0, 1),
+                    "safety": controller.safety_state(
+                        list(sim_data.get("disabled_tls", []))),
                 }
+                sim_data["stats"]["safety"]["auto_unclogs"] = _peak_stats["recoveries"]
+                sim_data["stats"]["safety"]["stalled_junctions"] = sorted(
+                    int(k) for k, v in _stall_state.items() if v.get("active"))
                 with _stall_log_lock:
                     sim_data["stall_events"] = list(reversed(_stall_log[-20:]))
                 sim_data["active_stalls"] = {k: v["active"]

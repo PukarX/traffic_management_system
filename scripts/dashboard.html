@@ -1,570 +1,952 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kathmandu Smart Traffic — Live Corridor Control</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-<meta charset="UTF-8">
-<title>Kathmandu Smart Traffic — AI Signal Control Research</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Roboto+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
-* { margin:0; padding:0; box-sizing:border-box; }
-
-:root {
-  --bg-gradient: linear-gradient(135deg, #09090e 0%, #111424 100%);
-  --glass-bg: rgba(17, 20, 36, 0.7);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --accent-cyan: #00f2fe;
-  --accent-blue: #4facfe;
-  --text-main: #e2e8f0;
-  --text-muted: #94a3b8;
-  --font-family: 'Outfit', sans-serif;
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+:root{
+  --bg:#0a0e16; --bg-2:#0e131d;
+  --surface:#131a26; --surface-2:#1a2333; --surface-3:#222d42;
+  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.15);
+  --text:#e9eef7; --muted:#9aa7bd; --faint:#647089;
+  --go:#22c55e; --wait:#f5a524; --stop:#f43f5e;
+  --accent:#38bdf8; --accent-2:#818cf8;
+  --mono:'Roboto Mono',ui-monospace,Menlo,Consolas,monospace;
+  --r-sm:9px; --r:13px; --r-lg:18px;
+  --sb-w:420px;
 }
-body { 
-    font-family: var(--font-family);
-    background: var(--bg-gradient); 
-    color: var(--text-main); 
-    height: 100vh; 
-    overflow: hidden; 
-}
-
-#app { display:flex; height:100vh; }
+body{font-family:'Outfit',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);
+     overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{display:flex;height:100vh}
 
 /* ===== MAP ===== */
-#map-wrap { flex:1; position:relative; background:var(--glass-bg); }
-#map { width:100%; height:100%; background:var(--glass-bg); }
-.leaflet-container { background:var(--glass-bg); }
-/* Invert Google Maps to create a free dark map */
-.leaflet-layer { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%); }
-#map-status { position:absolute; bottom:12px; left:12px; z-index:1000; font-size:11px;
-              color:var(--text-muted); background:rgba(0,0,0,0.7); padding:4px 10px; border-radius:6px;
-              display:flex; align-items:center; gap:6px; }
-#map-status .dot { width:7px; height:7px; border-radius:50%; background:#3fb950; display:inline-block; }
-#map-status.off .dot { background:#f85149; }
-.leaflet-popup-content-wrapper, .leaflet-popup-tip { background:var(--glass-bg); color:var(--text-main); }
-.leaflet-popup-content { color:var(--text-main); }
-.leaflet-canvas-layer { opacity:0.95; }
-/* road overlay styling handled inline via className below */
+#map-wrap{flex:1;position:relative;min-width:0;background:#070a10}
+#map{position:absolute;inset:0}
+.leaflet-container{background:#070a10;font-family:'Outfit',sans-serif}
+.leaflet-layer{filter:invert(1) hue-rotate(185deg) brightness(.9) contrast(.92) saturate(.6)}
+.leaflet-tile-pane{opacity:.6}
+.map-fade{position:absolute;inset:0;pointer-events:none;z-index:400;
+  box-shadow:inset 0 0 180px 50px rgba(6,9,14,.92)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface-2);color:var(--text);
+  border:1px solid var(--line-2);box-shadow:0 14px 44px rgba(0,0,0,.55)}
+.leaflet-popup-content{color:var(--text);font-size:12px;margin:9px 13px;line-height:1.4}
 
+#map-status{position:absolute;left:16px;bottom:16px;z-index:1000;display:flex;align-items:center;gap:8px;
+  font-size:11px;font-weight:600;color:var(--muted);background:rgba(10,14,22,.85);
+  border:1px solid var(--line);padding:7px 12px;border-radius:999px;backdrop-filter:blur(10px)}
+#map-status .dot{width:7px;height:7px;border-radius:50%;background:var(--go);box-shadow:0 0 0 3px rgba(34,197,94,.22)}
+#map-status.off .dot{background:var(--stop);box-shadow:0 0 0 3px rgba(244,63,94,.22)}
 
-@keyframes softPulse {
-  0% { box-shadow: 0 0 0 0 rgba(79,172,254, 0.4); }
-  70% { box-shadow: 0 0 0 10px rgba(79,172,254, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(79,172,254, 0); }
-}
-#sys-dot.pulse { animation: softPulse 2s infinite; }
+#legend{position:absolute;right:16px;bottom:16px;z-index:1000;background:rgba(10,14,22,.85);
+  border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;backdrop-filter:blur(10px);
+  font-size:10.5px;color:var(--muted);min-width:158px}
+#legend .lg-h{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-bottom:7px}
+.lg-grad{display:flex;height:7px;border-radius:4px;overflow:hidden;margin-bottom:4px}
+.lg-grad i{flex:1}
+.lg-scale{display:flex;justify-content:space-between;font-size:9px;color:var(--faint)}
+.lg-keys{display:flex;gap:13px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line)}
+.lg-key{display:flex;align-items:center;gap:5px}
+.lg-key i{width:8px;height:8px;border-radius:50%}
 
 /* ===== SIDEBAR ===== */
-#sidebar { width:430px; background:var(--glass-bg); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); overflow-y:auto; padding:16px; gap:12px;
-           border-left:1px solid var(--glass-border); display:flex; flex-direction:column; }
-#sidebar::-webkit-scrollbar { width:4px; }
-#sidebar::-webkit-scrollbar-thumb { background:var(--glass-border); border-radius:2px; }
+#sidebar{width:var(--sb-w);flex-shrink:0;background:var(--bg-2);border-left:1px solid var(--line);
+  display:flex;flex-direction:column;overflow:hidden}
+#sidebar-scroll{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+#sidebar-scroll::-webkit-scrollbar{width:9px}
+#sidebar-scroll::-webkit-scrollbar-thumb{background:var(--surface-3);border-radius:9px;border:2px solid var(--bg-2)}
+#sidebar-scroll::-webkit-scrollbar-track{background:transparent}
 
-/* ===== HEADER ===== */
-#header { padding-bottom:10px; border-bottom:1px solid var(--glass-border); }
-#header h1 { font-size:18px; font-weight:800; }
-#header h1 span { color:var(--accent-blue); }
-#header .sub { font-size:11px; color:var(--text-muted); margin-top:3px; line-height:1.4; }
-.header-right { display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap; }
-.badge { font-size:9px; padding:2px 8px; border-radius:10px; font-weight:700; }
-.badge-ppo { background:#1f6feb22; color:var(--accent-blue); border:1px solid #1f6feb44; }
-.badge-research { background:#d2992222; color:#d29922; border:1px solid #d2992244; }
-#sim-time { font-size:12px; color:var(--text-muted); font-family:monospace; }
+#brand{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#brand .b-title{font-size:16.5px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+#brand .b-title b{color:var(--accent);font-weight:800}
+#brand .b-sub{font-size:10px;color:var(--faint);margin-top:4px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.status-pill{display:inline-flex;align-items:center;gap:6px;font-size:9.5px;font-weight:800;letter-spacing:.09em;
+  padding:5px 10px;border-radius:999px;flex-shrink:0;
+  color:var(--go);background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3)}
+.status-pill.off{color:var(--stop);background:rgba(244,63,94,.12);border-color:rgba(244,63,94,.3)}
+.status-pill .d{width:6px;height:6px;border-radius:50%;background:currentColor}
 
-/* ===== TABS ===== */
-#tabs { display:flex; gap:6px; border-bottom:1px solid var(--glass-border); padding-bottom:6px; }
-#tabs button { background:transparent; border:none; color:var(--text-muted); font-size:12px; font-weight:600;
-               padding:6px 12px; border-radius:8px; cursor:pointer; transition: all 0.3s ease; }
-#tabs button:hover { color: var(--text-main); background: rgba(255,255,255,0.05); }
-#tabs button.active { background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan)); color: #fff; box-shadow: 0 4px 15px rgba(79,172,254,0.4); }
-.tab-pane { display:none; }
-.tab-pane.active { display:flex; flex-direction:column; gap:10px; }
+#clock{display:flex;align-items:baseline;gap:11px}
+#clock .t{font-family:var(--mono);font-size:30px;font-weight:600;letter-spacing:-.02em}
+#clock .meta{font-size:11px;color:var(--faint)}
+#progress-bar{height:4px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin-top:6px}
+#progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:4px;transition:width .5s ease}
 
-/* ===== EXPLAINER / PIPELINE ===== */
-.explain { background:var(--glass-bg); backdrop-filter: blur(8px); border:1px solid var(--glass-border); border-radius:8px; padding:10px 12px; font-size:11.5px; line-height:1.5; color:var(--text-main); }
-.explain b { color:var(--accent-blue); }
-.explain .steps { display:flex; gap:6px; margin-top:8px; align-items:stretch; }
-.explain .step { flex:1; text-align:center; background:var(--glass-bg); border:1px solid var(--glass-border); border-radius:6px; padding:6px 4px; }
-.explain .step .em { font-size:16px; height:18px; display:flex; align-items:center; justify-content:center; }
-.explain .step .st { font-size:9px; color:var(--text-muted); margin-top:2px; font-weight:700; letter-spacing:0.4px; }
-.explain .step .sd { font-size:9.5px; color:var(--text-main); margin-top:1px; line-height:1.3; }
-.explain .arrow { font-size:11px; color:var(--text-muted); align-self:center; }
+#kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:11px 11px 10px}
+.kpi .k-label{font-size:8.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.kpi .k-value{font-family:var(--mono);font-size:22px;font-weight:600;margin-top:4px;line-height:1;font-variant-numeric:tabular-nums}
+.kpi .k-unit{font-size:10px;color:var(--faint);font-family:'Outfit';font-weight:600;margin-left:2px}
+.kpi.go .k-value{color:var(--go)} .kpi.warn .k-value{color:var(--wait)}
 
-/* ===== KPI ===== */
-#kpi-row { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
-.kpi-card { background:rgba(0,0,0,0.4); backdrop-filter: blur(8px); border:1px solid var(--glass-border); border-radius:6px; padding:7px 4px; text-align:center; }
-.kpi-card .kpi-label { font-size:8px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.3px; }
-.kpi-card .kpi-value { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
-.kpi-green { color:#3fb950; } .kpi-yellow { color:#d29922; } .kpi-red { color:#f85149; }
-.kpi-warm { color:var(--text-muted); }
+#tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:4px}
+#tabs button{flex:1;background:transparent;border:0;color:var(--muted);font-family:'Outfit';font-size:12px;font-weight:700;
+  padding:9px 6px;border-radius:9px;cursor:pointer;transition:.15s}
+#tabs button:hover{color:var(--text);background:var(--surface-2)}
+#tabs button.active{color:#04140a;background:linear-gradient(180deg,#38d982,#22c55e);box-shadow:0 5px 16px rgba(34,197,94,.32)}
+.tab-pane{display:none;flex-direction:column;gap:12px}
+.tab-pane.active{display:flex}
 
-/* ===== PROGRESS ===== */
-#progress-wrap { margin-bottom:2px; }
-#progress-label { display:flex; justify-content:space-between; font-size:10px; color:var(--text-muted); margin-bottom:2px; }
-#progress-bar { height:3px; background:var(--glass-border); border-radius:2px; overflow:hidden; }
-#progress-fill { height:100%; background:var(--accent-blue); border-radius:2px; transition:width 0.5s; }
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:15px}
+.sec-label{font-size:9px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);margin-bottom:11px}
 
-/* ===== ARCHITECTURE ===== */
-.arch { background:rgba(0,0,0,0.4); backdrop-filter: blur(8px); border:1px solid var(--glass-border); border-radius:8px; padding:10px 12px; }
-.arch-title { font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; font-weight:700; }
-.arch-box { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
-.arch-box .ic { width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-.arch-box .ic svg { width:16px; height:16px; }
-.arch-box .tx b { font-size:11.5px; display:block; }
-.arch-box .tx span { font-size:10px; color:var(--text-muted); line-height:1.35; display:block; }
-.arch-flow { text-align:center; color:var(--text-muted); font-size:12px; margin:2px 0; }
+.btn-row{display:flex;gap:7px}
+.btn{flex:1;border:0;border-radius:10px;padding:10px 8px;font-family:'Outfit';font-size:11.5px;font-weight:800;cursor:pointer;
+  letter-spacing:.01em;transition:transform .1s,box-shadow .2s,background .15s,border-color .15s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:linear-gradient(180deg,#54c6ff,#2aa8f0);color:#04121f}
+.btn-primary:hover{box-shadow:0 7px 20px rgba(56,189,248,.36)}
+.btn-ghost{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.btn-ghost:hover{color:var(--text);border-color:var(--line-2)}
+.btn-full{width:100%;margin-top:10px}
+.btn-adaptive{background:rgba(34,197,94,.13);color:var(--go);border:1px solid rgba(34,197,94,.35)}
+.btn-adaptive:hover{background:rgba(34,197,94,.2)}
+.btn-fixed{background:rgba(245,165,36,.14);color:var(--wait);border:1px solid rgba(245,165,36,.42)}
+.btn-fixed:hover{background:rgba(245,165,36,.22)}
+.hint{font-size:10px;color:var(--faint);line-height:1.55;margin-top:10px}
+.peak-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:9px}
+.peak-val{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.peak-val b{font-size:22px;font-weight:600;color:var(--accent)}
+.peak-flow{font-size:10px;color:var(--faint);font-family:var(--mono)}
+#peak-slider{width:100%;accent-color:var(--accent);height:4px}
+.peak-scale{display:flex;justify-content:space-between;font-size:8px;color:var(--faint);margin-top:4px;letter-spacing:.02em}
+.hint b{color:var(--muted)}
 
-/* ===== SUMMARY ===== */
-#summary { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:4px 0; }
-.sum-card { background:var(--glass-bg); border:1px solid var(--glass-border); border-radius:6px; padding:8px; text-align:center; }
-.sum-card .s-label { font-size:10px; color:var(--text-muted); }
-.sum-card .s-value { font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
-.sum-card .s-value.warm { color:var(--text-muted); font-size:13px; }
+#signal-panel{display:flex;flex-direction:column;gap:9px}
+.sig-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:13px;transition:border-color .2s,background .2s}
+.sig-card.stall{border-color:rgba(244,63,94,.5);background:rgba(244,63,94,.07)}
+.sig-top{display:flex;align-items:center;gap:10px}
+.sig-lamp{width:34px;height:34px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;
+  background:var(--surface-2);border:1px solid var(--line)}
+.sig-lamp::after{content:"";width:13px;height:13px;border-radius:50%;background:#4b5563;transition:.25s}
+.sig-lamp.green::after{background:var(--go);box-shadow:0 0 12px var(--go)}
+.sig-lamp.yellow::after{background:var(--wait);box-shadow:0 0 12px var(--wait)}
+.sig-lamp.red::after{background:var(--stop);box-shadow:0 0 12px var(--stop)}
+.sig-id{flex:1;min-width:0}
+.sig-name{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.sig-now{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.06em;flex-shrink:0}
+.tag{font-size:8px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;margin-left:7px;vertical-align:1px}
+.tag.stall{background:rgba(244,63,94,.18);color:var(--stop)}
+.tag.recover{background:rgba(245,165,36,.18);color:var(--wait)}
+.sig-serving{font-size:10.5px;color:var(--muted);margin:9px 0;line-height:1.4}
+.sig-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:11px}
+.sig-stat{background:var(--surface-2);border-radius:9px;padding:7px 4px;text-align:center}
+.sig-stat i{display:block;font-style:normal;font-size:7.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.sig-stat b{font-family:var(--mono);font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:1px;display:block}
+.sig-ctl{display:flex;align-items:center;gap:9px}
+.sig-ctl+.sig-ctl{margin-top:8px}
+.sig-ctl .cap{font-size:8px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);width:36px;flex-shrink:0}
+.sig-ctl input[type=range]{flex:1;accent-color:var(--accent);height:4px}
+.sig-ctl .ival{font-family:var(--mono);font-size:10px;color:var(--accent);width:46px;text-align:right}
+.sig-ctl.burst button{flex:1;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:8px;
+  padding:7px 0;font-family:'Outfit';font-size:11px;font-weight:800;cursor:pointer;transition:.12s}
+.sig-ctl.burst button:hover{background:rgba(56,189,248,.18);border-color:var(--accent)}
+.sig-ctl.burst button:active{transform:scale(.95)}
 
-/* ===== CHARTS ===== */
-.chart-title { font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px; }
-.chart-row { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
-.chart-box { background:var(--glass-bg); border:1px solid var(--glass-border); border-radius:6px; padding:6px; }
-.chart-label { font-size:9px; color:var(--text-muted); margin-bottom:2px; }
-.chart-box canvas { width:100%; display:block; }
+.chart-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 15px}
+.chart-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+.chart-h .c-t{font-size:11px;font-weight:700;color:var(--muted)}
+.chart-h .c-v{font-family:var(--mono);font-size:12.5px;color:var(--text)}
+.chart-card canvas{width:100%;height:88px;display:block}
 
-/* ===== INTERSECTION TABLE ===== */
-#locations-container { width:100%; }
-table.int-table { width:100%; border-collapse:collapse; font-size:11px; }
-.int-table th { text-align:left; font-size:9px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.4px;
-               padding:4px 6px; border-bottom:1px solid var(--glass-border); }
-.int-table td { padding:5px 6px; border-bottom:1px solid var(--glass-border); font-variant-numeric:tabular-nums; }
-.int-table tr:last-child td { border-bottom:none; }
-.int-table .nm { font-weight:600; }
-.int-table .zr { font-size:9px; color:var(--text-muted); }
-.int-table .q-lvl { display:inline-block; width:34px; text-align:center; border-radius:4px; padding:1px 0; font-size:10px; font-weight:700; }
-.q-low { color:#3fb950; } .q-mid { color:#d29922; } .q-high { color:#f85149; }
-.int-table .stale { color:var(--text-muted); }
+#summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sum{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 10px;text-align:center}
+.sum .s-l{font-size:8.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.sum .s-v{font-family:var(--mono);font-size:18px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
 
-/* ===== FLEET ===== */
-#fleet { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
-.fleet-item { text-align:center; padding:6px 4px; background:var(--glass-bg); border-radius:6px; border:1px solid var(--glass-border); }
-.fleet-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
-.fleet-count { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
-.fleet-label { font-size:9px; color:var(--text-muted); }
+#fleet{display:flex;flex-direction:column;gap:8px}
+.fl{display:flex;align-items:center;gap:9px;font-size:11px}
+.fl .fl-name{width:78px;color:var(--muted);flex-shrink:0}
+.fl .fl-track{flex:1;height:8px;background:var(--surface-2);border-radius:5px;overflow:hidden}
+.fl .fl-bar{height:100%;border-radius:5px;transition:width .4s ease}
+.fl .fl-n{font-family:var(--mono);font-size:11px;width:32px;text-align:right;color:var(--muted)}
 
-/* ===== LEGEND ===== */
-#legend { position:absolute; bottom:16px; right:16px; z-index:1000;
-          background:rgba(13,17,23,0.92); border:1px solid var(--glass-border); border-radius:8px;
-          padding:8px 10px; font-size:10px; color:var(--text-muted); backdrop-filter:blur(4px); }
-.lg-title { font-size:9px; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:3px; }
-.lg-gradient { display:flex; border-radius:3px; overflow:hidden; }
-.lg-gradient span { width:34px; height:8px; }
-.lg-gradient span:nth-child(1){ background:#f85149; }
-.lg-gradient span:nth-child(2){ background:#d29922; }
-.lg-gradient span:nth-child(3){ background:#3fb950; }
-.lg-labels { display:flex; justify-content:space-between; margin-top:2px; }
-.lg-unit { margin-left:4px; }
+.about-lead{font-size:12px;color:var(--muted);line-height:1.65}
+.about-lead b{color:var(--accent)}
+.steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.step3{background:var(--surface-2);border-radius:12px;padding:11px 8px;text-align:center}
+.step3 .n{width:20px;height:20px;border-radius:50%;background:var(--accent);color:#04121f;font-size:11px;font-weight:800;
+  display:grid;place-items:center;margin:0 auto 7px}
+.step3 .s-t{font-size:9px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.step3 .s-d{font-size:9.5px;color:var(--faint);margin-top:4px;line-height:1.4}
+.arch-row{display:flex;align-items:center;gap:11px;padding:10px 0}
+.arch-row+.arch-row{border-top:1px solid var(--line)}
+.arch-row .ai{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex-shrink:0}
+.arch-row .ai svg{width:16px;height:16px}
+.arch-row .at b{font-size:12px;display:block}
+.arch-row .at span{font-size:10px;color:var(--faint);line-height:1.35;display:block;margin-top:1px}
+
+/* ===== AI SAFETY ===== */
+#safety-banner{display:flex;align-items:center;gap:12px;padding:14px 15px;border-radius:var(--r-lg);
+  border:1px solid rgba(34,197,94,.32);background:rgba(34,197,94,.09)}
+#safety-banner.warn{border-color:rgba(245,165,36,.42);background:rgba(245,165,36,.1)}
+#safety-banner.manual{border-color:rgba(129,140,248,.42);background:rgba(129,140,248,.1)}
+#safety-banner .sb-ring{width:12px;height:12px;border-radius:50%;background:var(--go);flex-shrink:0;
+  animation:sbpulse 2.6s infinite}
+#safety-banner.warn .sb-ring{background:var(--wait);animation-name:sbpulseW}
+#safety-banner.manual .sb-ring{background:var(--accent-2);animation:none;box-shadow:0 0 10px var(--accent-2)}
+@keyframes sbpulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.45)}70%{box-shadow:0 0 0 12px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+@keyframes sbpulseW{0%{box-shadow:0 0 0 0 rgba(245,165,36,.5)}70%{box-shadow:0 0 0 12px rgba(245,165,36,0)}100%{box-shadow:0 0 0 0 rgba(245,165,36,0)}}
+#safety-banner .sb-txt b{font-size:12.5px;font-weight:800;letter-spacing:.03em;display:block}
+#safety-banner .sb-txt span{font-size:10px;color:var(--muted);display:block;margin-top:2px;line-height:1.4}
+
+.sf-mode{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:10px}
+.sf-mode b{font-family:var(--mono);font-size:11px;letter-spacing:.05em}
+.sf-mode b.ai{color:var(--go)} .sf-mode b.man{color:var(--accent-2)}
+
+.sf-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.sf-cell{background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:10px 5px;text-align:center;transition:.2s}
+.sf-cell.hot{border-color:rgba(245,165,36,.55);background:rgba(245,165,36,.09)}
+.sf-cell i{display:block;font-style:normal;font-size:7.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.sf-cell b{font-family:var(--mono);font-size:19px;font-weight:600;display:block;margin-top:2px;font-variant-numeric:tabular-nums}
+.sf-cell.hot b{color:var(--wait)}
+.sf-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px}
+.sf-chip{font-size:9px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--surface-3);color:var(--muted)}
+
+.sf-env{display:flex;flex-direction:column}
+.sf-env .row{display:flex;align-items:center;gap:9px;font-size:11px;padding:9px 0}
+.sf-env .row+.row{border-top:1px solid var(--line)}
+.sf-env .ck{width:16px;height:16px;border-radius:5px;background:rgba(34,197,94,.16);color:var(--go);
+  display:grid;place-items:center;flex-shrink:0;font-size:10px;font-weight:900}
+.sf-env .lbl{flex:1;color:var(--muted);line-height:1.35}
+.sf-env .val{font-family:var(--mono);font-size:10.5px;color:var(--text);text-align:right;flex-shrink:0}
+
+#sf-events{display:flex;flex-direction:column;max-height:230px;overflow-y:auto}
+.sf-ev{display:flex;gap:9px;font-size:10.5px;padding:8px 0;line-height:1.35}
+.sf-ev+.sf-ev{border-top:1px solid var(--line)}
+.sf-ev .t{font-family:var(--mono);color:var(--faint);flex-shrink:0}
+.sf-ev.warn .m{color:var(--wait)} .sf-ev.ok .m{color:var(--go)}
+.sf-ev-empty{font-size:10px;color:var(--faint);padding:6px 0}
+
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(14px);
+  background:var(--surface-2);border:1px solid var(--accent);color:var(--text);font-size:12px;font-weight:700;
+  padding:11px 20px;border-radius:11px;z-index:3000;opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;box-shadow:0 14px 44px rgba(0,0,0,.6)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:1240px){:root{--sb-w:372px} #clock .t{font-size:26px}}
+@media(max-width:980px){
+  #app{flex-direction:column}
+  #map-wrap{height:42vh;flex:none}
+  #sidebar{width:100%;flex:1;border-left:0;border-top:1px solid var(--line)}
+}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="map-wrap">
     <div id="map"></div>
-    <div id="map-status"><span class="dot"></span><span id="map-status-text">Connecting...</span></div>
+    <div class="map-fade"></div>
+    <div id="map-status"><span class="dot"></span><span id="map-status-text">Connecting…</span></div>
     <div id="legend">
-      <div class="lg-title">Vehicle Speed</div>
-      <div class="lg-gradient"><span></span><span></span><span></span></div>
-      <div class="lg-labels"><span>0</span><span>25</span><span>47+</span><span class="lg-unit">km/h</span></div>
+      <div class="lg-h">Vehicle speed</div>
+      <div class="lg-grad"><i style="background:#f43f5e"></i><i style="background:#f5a524"></i><i style="background:#22c55e"></i></div>
+      <div class="lg-scale"><span>0</span><span>25</span><span>47+ km/h</span></div>
+      <div class="lg-keys">
+        <span class="lg-key"><i style="background:#22c55e"></i>go</span>
+        <span class="lg-key"><i style="background:#f5a524"></i>change</span>
+        <span class="lg-key"><i style="background:#f43f5e"></i>stop</span>
+      </div>
     </div>
   </div>
-  <div id="sidebar">
-    <div id="header">
-      <h1><span>Kathmandu</span> Smart Traffic</h1>
-      <div class="sub">An AI research prototype that controls traffic signals in a realistic
-        simulation of the Kathmandu Valley (SUMO traffic simulator).</div>
-      <div class="header-right">
-        <span class="badge badge-ppo">AI Controller: PPO</span>
-        <span class="badge badge-research">Research Prototype</span>
-        <span id="sim-time">00:00</span>
-      </div>
-    </div>
 
-    <div id="tabs">
-      <button id="tab-overview" class="active" onclick="setTab('overview')">Overview</button>
-      <button id="tab-live" onclick="setTab('live')">Live Metrics</button>
-      <button id="tab-ints" onclick="setTab('ints')">Intersections</button>
-    </div>
-
-    <div id="pane-overview" class="tab-pane active">
-      <div class="explain">
-        <b>How it works</b> — an RL-trained agent (PPO) reads traffic counts at each
-        junction and picks one of 4 signal actions every 5 s. Research prototype —
-        live demo shows the mechanism, not a proven win (see the evaluation).
-        <div class="steps">
-          <div class="step"><div class="em">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-          </div><div class="st">WATCH</div><div class="sd">Sensors count cars, queues &amp; speeds at each junction</div></div>
-          <div class="step"><div class="em">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1h2v1h-6v-1h2v-1h-1v-3a5 5 0 0 0-5-5V7h1c-.6-.34-1-.99-1-1.73A2 2 0 0 1 12 2z"/></svg>
-          </div><div class="st">DECIDE</div><div class="sd">The RL agent samples a signal action from 4 choices</div></div>
-          <div class="step"><div class="em">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
-          </div><div class="st">ACT</div><div class="sd">Lights adapt, then re-check every 5 seconds</div></div>
+  <aside id="sidebar">
+    <div id="sidebar-scroll">
+      <div id="brand">
+        <div>
+          <div class="b-title"><b>Kathmandu</b> Smart Traffic</div>
+          <div class="b-sub">Adaptive signal control · live simulation</div>
         </div>
+        <span id="status-pill" class="status-pill"><span class="d"></span><span id="status-pill-text">…</span></span>
       </div>
 
-      <div class="arch">
-        <div class="arch-title">System Architecture</div>
-        <div class="arch-box">
-          <div class="ic" style="background:#1f6feb33;color:var(--accent-blue);">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5" fill="currentColor"/><path d="M15 9l4-4M15 15l4 4M9 15l-4 4"/></svg>
-          </div>
-          <div class="tx"><b>Simulator</b><span>SUMO reproduces Kathmandu's road network &amp; thousands of vehicles</span></div>
+      <div>
+        <div id="clock">
+          <span class="t" id="sim-time">00:00</span>
+          <span class="meta"><span id="sim-step">step 0</span> · <span id="sim-progress">0%</span></span>
         </div>
-        <div class="arch-flow">↓</div>
-        <div class="arch-box">
-          <div class="ic" style="background:#3fb95033;color:#3fb950;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="1.5"/><circle cx="19" cy="6" r="1.5"/><circle cx="5" cy="18" r="1.5"/><circle cx="19" cy="18" r="1.5"/></svg>
-          </div>
-          <div class="tx"><b>Observation</b><span>Per-lane queues, waiting time, vehicle counts &amp; speeds</span></div>
-        </div>
-        <div class="arch-flow">↓</div>
-        <div class="arch-box">
-          <div class="ic" style="background:#d2992233;color:#d29922;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a6 6 0 0 1 0 18a9 9 0 0 0 0-18z" fill="currentColor"/></svg>
-          </div>
-          <div class="tx"><b>PPO Policy</b><span>Deep Reinforcement Learning — reward = minimize waiting, maximize throughput</span></div>
-        </div>
-        <div class="arch-flow">↓</div>
-        <div class="arch-box">
-          <div class="ic" style="background:#f8514933;color:#f85149;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
-          </div>
-          <div class="tx"><b>Signal Actuation</b><span>Green-light phase set at all 10 controlled junctions</span></div>
-        </div>
-      </div>
-
-      <div id="progress-wrap">
-        <div id="progress-label"><span>Simulation Progress</span><span id="sim-progress">0%</span></div>
         <div id="progress-bar"><div id="progress-fill"></div></div>
       </div>
 
       <div id="kpi-row">
-        <div class="kpi-card"><div class="kpi-label">On Road</div><div class="kpi-value" id="kpi-vehicles">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">Avg Speed</div><div class="kpi-value" id="kpi-speed">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">Stopped</div><div class="kpi-value" id="kpi-halted">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">Wait</div><div class="kpi-value" id="kpi-wait">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">Throughput</div><div class="kpi-value" id="kpi-throughput">–</div></div>
+        <div class="kpi"><div class="k-label">On road</div><div class="k-value" id="kpi-vehicles">0</div></div>
+        <div class="kpi go"><div class="k-label">Speed</div><div class="k-value"><span id="kpi-speed">0</span><span class="k-unit">km/h</span></div></div>
+        <div class="kpi warn"><div class="k-label">Waiting</div><div class="k-value"><span id="kpi-wait">0</span><span class="k-unit">s</span></div></div>
+        <div class="kpi"><div class="k-label">Served/min</div><div class="k-value" id="kpi-throughput">–</div></div>
       </div>
 
-      <div id="summary">
-        <div class="sum-card"><div class="s-label">Arrived</div><div class="s-value" id="sum-arrived">–</div></div>
-        <div class="sum-card"><div class="s-label">Departed</div><div class="s-value" id="sum-departed">–</div></div>
-        <div class="sum-card"><div class="s-label">Max Queue</div><div class="s-value" id="sum-maxq">0</div></div>
-        <div class="sum-card"><div class="s-label">Signals</div><div class="s-value" id="sum-tls">0</div></div>
+      <div id="tabs">
+        <button id="tab-control" class="active" onclick="setTab('control')">Control</button>
+        <button id="tab-safety" onclick="setTab('safety')">Safety</button>
+        <button id="tab-metrics" onclick="setTab('metrics')">Metrics</button>
+        <button id="tab-about" onclick="setTab('about')">About</button>
       </div>
-    </div>
 
-    <div id="pane-live" class="tab-pane">
-      <div class="chart-title">Live Metrics</div>
-      <div class="chart-row">
-        <div class="chart-box"><div class="chart-label">Waiting time (seconds)</div><canvas id="chart-wait" width="200" height="60"></canvas></div>
+      <!-- ===== CONTROL ===== -->
+      <div id="pane-control" class="tab-pane active">
+        <div class="card">
+          <div class="sec-label">Peak-hour demand</div>
+          <div class="peak-head">
+            <span class="peak-val"><b id="peak-vph">–</b> veh/h</span>
+            <span id="peak-flow" class="peak-flow"></span>
+          </div>
+          <input type="range" min="0" max="12000" step="500" id="peak-slider"
+                 oninput="onPeak(this.value)" onchange="onPeak(this.value)">
+          <div class="peak-scale"><span>off</span><span>capacity ≈ 4k</span><span>real 9–11am ≈ 9k</span><span>12k</span></div>
+          <div id="peak-note" class="hint" style="margin-top:6px"></div>
+          <div class="hint">Sustained flow through the corridor. It self-throttles as queues build so it keeps
+            moving; push it well above the corridor's clearing rate and you'll see it saturate.</div>
+        </div>
+        <div class="card">
+          <div class="sec-label">Add traffic to the corridor</div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="releasePlatoon(50)">Release 50</button>
+            <button class="btn btn-primary" onclick="releasePlatoon(100)">Release 100</button>
+          </div>
+          <div class="btn-row" style="margin-top:7px">
+            <button class="btn btn-ghost" onclick="clearInflow()">Reset inflow</button>
+            <button class="btn btn-ghost" onclick="clearJam()">Clear jam</button>
+          </div>
+          <button id="override-btn" class="btn btn-full btn-adaptive" onclick="toggleOverride()">Adaptive control</button>
+          <div id="inj-status" class="hint" style="margin-top:8px"></div>
+          <div class="hint">A <b>release</b> drops vehicles onto every corridor entry — the signals then react.
+            If entries are jammed some vehicles wait for a gap; <b>Clear jam</b> removes stuck vehicles and lets
+            the corridor drain.</div>
+        </div>
+        <div id="signal-panel"></div>
       </div>
-      <div class="chart-row">
-        <div class="chart-box"><div class="chart-label">Vehicles on road</div><canvas id="chart-reward" width="200" height="60"></canvas></div>
-      </div>
-      <div id="fleet-wrap"></div>
-    </div>
 
-    <div id="pane-ints" class="tab-pane">
-      <div id="locations-container"></div>
+      <!-- ===== AI SAFETY ===== -->
+      <div id="pane-safety" class="tab-pane">
+        <div id="safety-banner">
+          <span class="sb-ring"></span>
+          <span class="sb-txt"><b id="sb-title">Checking guardrails…</b><span id="sb-sub"></span></span>
+        </div>
+
+        <div class="card">
+          <div class="sec-label">Control authority</div>
+          <div class="sf-mode"><span>Who is driving the signals</span><b id="sf-mode-val" class="ai">—</b></div>
+          <button id="sf-override-btn" class="btn btn-full btn-adaptive" onclick="toggleOverride()">Take manual control</button>
+          <div class="hint">Manual control freezes every signal to a fixed-time program — a human
+            override that always outranks the adaptive controller. Tap again to hand control back.</div>
+        </div>
+
+        <div class="card">
+          <div class="sec-label">Live interventions</div>
+          <div class="sf-grid">
+            <div class="sf-cell" id="sf-c-clear"><i>Clearance</i><b>0</b></div>
+            <div class="sf-cell" id="sf-c-recover"><i>Recovery</i><b>0</b></div>
+            <div class="sf-cell" id="sf-c-stall"><i>Stalls</i><b>0</b></div>
+            <div class="sf-cell" id="sf-c-unclog"><i>Auto-unclog</i><b>0</b></div>
+          </div>
+          <div class="sf-chips" id="sf-chips"></div>
+          <div class="hint">Guardrail actions the controller has taken: an all-red <b>clearance</b>
+            step before switching between conflicting greens, a forced <b>recovery</b> cycle at a
+            stalled junction, an active <b>stall</b>, and surgical <b>auto-unclog</b> of a jam that
+            will not drain on its own.</div>
+        </div>
+
+        <div class="card">
+          <div class="sec-label">Safety envelope · always on</div>
+          <div class="sf-env" id="sf-env"></div>
+        </div>
+
+        <div class="card">
+          <div class="sec-label">Recent safety events</div>
+          <div id="sf-events"><div class="sf-ev-empty">No safety events yet.</div></div>
+        </div>
+      </div>
+
+      <!-- ===== METRICS ===== -->
+      <div id="pane-metrics" class="tab-pane">
+        <div id="summary">
+          <div class="sum"><div class="s-l">Passed</div><div class="s-v" id="sum-passed">0</div></div>
+          <div class="sum"><div class="s-l">Stopped</div><div class="s-v" id="kpi-halted">0</div></div>
+          <div class="sum"><div class="s-l">Max queue</div><div class="s-v" id="sum-maxq">0</div></div>
+          <div class="sum"><div class="s-l">Arrived</div><div class="s-v" id="sum-arrived">0</div></div>
+          <div class="sum"><div class="s-l">Departed</div><div class="s-v" id="sum-departed">0</div></div>
+          <div class="sum"><div class="s-l">Signals</div><div class="s-v" id="sum-tls">0</div></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-h"><span class="c-t">Total waiting time</span><span class="c-v" id="chart-wait-v">– s</span></div>
+          <canvas id="chart-wait"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-h"><span class="c-t">Vehicles on road</span><span class="c-v" id="chart-veh-v">–</span></div>
+          <canvas id="chart-reward"></canvas>
+        </div>
+
+        <div class="card"><div id="fleet-wrap"></div></div>
+      </div>
+
+      <!-- ===== ABOUT ===== -->
+      <div id="pane-about" class="tab-pane">
+        <div class="card">
+          <div class="sec-label">How it works</div>
+          <p class="about-lead">Every 5 seconds the controller measures the queue on each approach and gives
+            <b>green to the one that needs it most</b>, holding it while vehicles keep clearing — bounded by
+            min/max-green limits and a fairness guard so no approach is starved.</p>
+          <div class="steps3">
+            <div class="step3"><div class="n">1</div><div class="s-t">Measure</div><div class="s-d">Count halting vehicles on every approach</div></div>
+            <div class="step3"><div class="n">2</div><div class="s-t">Decide</div><div class="s-d">Green to the longest queue; hold while it clears</div></div>
+            <div class="step3"><div class="n">3</div><div class="s-t">Act</div><div class="s-d">Switch via yellow, re-check every 5 s</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="sec-label">System architecture</div>
+          <div class="arch-row">
+            <div class="ai" style="background:#38bdf824;color:var(--accent)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5" fill="currentColor"/><path d="M15 9l4-4M15 15l4 4M9 15l-4 4"/></svg>
+            </div>
+            <div class="at"><b>SUMO simulator</b><span>Real Kathmandu road network + microscopic vehicle physics</span></div>
+          </div>
+          <div class="arch-row">
+            <div class="ai" style="background:#22c55e24;color:var(--go)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="1.5"/><circle cx="19" cy="6" r="1.5"/><circle cx="5" cy="18" r="1.5"/><circle cx="19" cy="18" r="1.5"/></svg>
+            </div>
+            <div class="at"><b>Observation</b><span>Per-lane queues, waiting time, counts &amp; speeds at each signal</span></div>
+          </div>
+          <div class="arch-row">
+            <div class="ai" style="background:#f5a52424;color:var(--wait)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a6 6 0 0 1 0 18a9 9 0 0 0 0-18z" fill="currentColor"/></svg>
+            </div>
+            <div class="at"><b>Queue-actuated controller</b><span>Longest queue gets green; min/max-green + starvation guard</span></div>
+          </div>
+          <div class="arch-row">
+            <div class="ai" style="background:#22c55e24;color:var(--go)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 5v6c0 5 3.4 8.5 8 11 4.6-2.5 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <div class="at"><b>Safety envelope</b><span>All-red clearance, minimum-service, demand-aware recovery, auto-unclog, human override — see the <b>Safety</b> tab</span></div>
+          </div>
+          <div class="arch-row">
+            <div class="ai" style="background:#f43f5e24;color:var(--stop)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+            </div>
+            <div class="at"><b>Signal actuation</b><span>Green phase set at the Tinkune → Tripureshwor corridor junctions</span></div>
+          </div>
+        </div>
+        <div class="hint" style="text-align:center">Research prototype · SUMO traffic simulator · road map from OpenStreetMap</div>
+      </div>
     </div>
-  </div>
+  </aside>
 </div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 let vehicles={}, stats={}, locations={}, simTime='00:00', simStep=0;
 let prevPos = new Map();
 let waitHist = [], vehHist = [];
-let roadsDrawn = false, framed = false, mapReady = false;
+let roadsDrawn = false, framed = false;
 
-// ===== Leaflet map setup =====
-    const map = L.map('map', {zoomControl:false, attributionControl:false}).setView([27.685, 85.32], 13);
-    const tiles = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-      maxZoom: 20,
-      subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-      attribution: 'Map data &copy; <a href="https://www.google.com/maps">Google</a>'
-    }).addTo(map);
+const $ = id => document.getElementById(id);
+function setText(id, v){ const el = $(id); if (el) el.textContent = v; }
 
-// Road network overlay (drawn once from /data roads)
-const roadLayer = L.layerGroup();
-roadLayer.addTo(map);
+// ===== Leaflet map =====
+const map = L.map('map', { zoomControl:false, attributionControl:false }).setView([27.685, 85.32], 13);
+L.control.zoom({ position:'topright' }).addTo(map);
+L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+  maxZoom: 20, subdomains: ['mt0','mt1','mt2','mt3'],
+}).addTo(map);
 
-// Vehicle layers
-const vehLayer = L.layerGroup([], { renderer: L.canvas({ padding:0.5 }) });
-vehLayer.addTo(map);
+const roadLayer = L.layerGroup().addTo(map);
+const vehLayer = L.layerGroup([], { renderer: L.canvas({ padding:0.5 }) }).addTo(map);
 const vehMarkers = new Map();
-const trailLayer = L.layerGroup([], { renderer: L.canvas({ padding: 0.5 }) });
-trailLayer.addTo(map);
+const trailLayer = L.layerGroup([], { renderer: L.canvas({ padding:0.5 }) }).addTo(map);
 const trailLines = new Map();
 const tlsMarkers = new Map();
 const tlsLatLngs = [];
 
-const PLACES = [
-  {id:0, zone:'Kathmandu', name:'Lal Darbar Marg', road:'Kamal Pokhari'},
-  {id:1, zone:'Kathmandu', name:'Tripureshwor', road:'Tripureshwor Chowk'},
-  {id:2, zone:'Kathmandu', name:'Kumari Marg', road:'Tripureshwor'},
-  {id:3, zone:'Kathmandu', name:'Uttar Dhoka', road:'Near Durbar Square'},
-  {id:4, zone:'Kathmandu', name:'Sinamangal', road:'Airport Area'},
-  {id:5, zone:'Bhaktapur', name:'Lokanthali', road:'Nirwachan Chowk'},
-  {id:6, zone:'Bhaktapur', name:'Lokanthali West', road:'Nirwachan Chowk'},
-  {id:7, zone:'Lalitpur', name:'Mitra Marg', road:'Lalitpur City'},
-  {id:8, zone:'Kathmandu', name:'Buddhanagar', road:'Buddhanagar'},
-  {id:9, zone:'Kathmandu', name:'Ganga Devi Marg', road:'Buddhanagar'},
-];
-const ZONES = ['Kathmandu','Lalitpur','Bhaktapur'];
-const ZONE_COLORS = {Kathmandu:'var(--accent-blue)',Lalitpur:'#3fb950',Bhaktapur:'#d29922'};
+let PLACES = [];
 
 const SPEED_MAX = 13;
-function speedColor(speed) {
+function speedColor(speed){
   const r = Math.min(speed / SPEED_MAX, 1);
-  if (r < 0.5) {
-    const t = r / 0.5;
-    return `rgb(${Math.round(248)},${Math.round(81 + (209 - 81) * t)},${Math.round(73 + (34 - 73) * t)})`;
-  }
-  const t = (r - 0.5) / 0.5;
-  return `rgb(${Math.round(209 - (209 - 63) * t)},${Math.round(153 + (185 - 153) * t)},${Math.round(34 + (80 - 34) * t)})`;
+  if (r < 0.5){ const t = r/0.5;
+    return `rgb(244,${Math.round(63+(165-63)*t)},${Math.round(94+(36-94)*t)})`; }
+  const t = (r-0.5)/0.5;
+  return `rgb(${Math.round(245-(245-34)*t)},${Math.round(165+(197-165)*t)},${Math.round(36+(94-36)*t)})`;
 }
 
-function drawRoads(roads) {
+let sceneRequested = false;
+async function loadScene(){
+  if (sceneRequested) return;
+  sceneRequested = true;
+  try { const r = await fetch('/scene'); drawRoads((await r.json()).roads); }
+  catch (e) { sceneRequested = false; }
+}
+function drawRoads(roads){
   if (!roads || roadsDrawn) return;
   roadsDrawn = true;
   const latlngs = [];
-  for (const seg of roads) {
-    if (seg.length < 2) continue;
-    latlngs.push(seg.map(p => [p[1], p[0]]));
-  }
-  if (latlngs.length) {
-    L.polyline(latlngs, { color:'var(--accent-blue)', weight:1, opacity:0.25, className:'road-overlay' }).addTo(roadLayer);
-  }
+  for (const seg of roads){ if (seg.length < 2) continue; latlngs.push(seg.map(p => [p[1], p[0]])); }
+  if (latlngs.length)
+    L.polyline(latlngs, { color:'#3b6ea5', weight:1.4, opacity:0.32 }).addTo(roadLayer);
 }
 
-function updateVehicles(vdata) {
+function updateVehicles(vdata){
   const seen = new Set();
-  for (const [id, v] of Object.entries(vdata)) {
+  for (const [id, v] of Object.entries(vdata)){
     if (id === '_bounds') continue;
     seen.add(id);
-    const lat = v[1], lon = v[0];
-    const speed = v[4] || 0;
-    const col = speedColor(speed);
+    const lat = v[1], lon = v[0], speed = v[4] || 0, col = speedColor(speed);
     const prev = prevPos.get(id);
-    if (prev && speed > 0.5) {
+    if (prev && speed > 0.5){
       let tl = trailLines.get(id);
-      if (!tl) {
-        tl = L.polyline([prev, [lat, lon]], { color: col, weight: 1.5, opacity: 0.45 });
-        trailLines.set(id, tl);
-        trailLayer.addLayer(tl);
-      } else {
-        tl.setLatLngs([prev, [lat, lon]]);
-        tl.setStyle({ color: col });
-      }
+      if (!tl){ tl = L.polyline([prev, [lat, lon]], { color:col, weight:1.5, opacity:0.4 });
+        trailLines.set(id, tl); trailLayer.addLayer(tl); }
+      else { tl.setLatLngs([prev, [lat, lon]]); tl.setStyle({ color:col }); }
     }
     prevPos.set(id, [lat, lon]);
     let mk = vehMarkers.get(id);
-    if (!mk) {
-      mk = L.circleMarker([lat, lon], {
-        radius: (v[3]||4)/2, color: col, fillColor: col,
-        fillOpacity: 0.85, weight: 0.5, opacity: 0.9
-      });
-      vehMarkers.set(id, mk);
-      vehLayer.addLayer(mk);
-    } else {
-      mk.setLatLng([lat, lon]);
-      mk.setStyle({ color: col, fillColor: col });
-    }
+    if (!mk){
+      mk = L.circleMarker([lat, lon], { radius:(v[3]||4)/2, color:col, fillColor:col,
+        fillOpacity:0.9, weight:0.5, opacity:0.9 });
+      vehMarkers.set(id, mk); vehLayer.addLayer(mk);
+    } else { mk.setLatLng([lat, lon]); mk.setStyle({ color:col, fillColor:col }); }
   }
-  for (const [id, mk] of vehMarkers) {
-    if (!seen.has(id)) { vehLayer.removeLayer(mk); vehMarkers.delete(id); }
-  }
-  for (const [id, tl] of trailLines) {
-    if (!seen.has(id)) { trailLayer.removeLayer(tl); trailLines.delete(id); prevPos.delete(id); }
-  }
+  for (const [id, mk] of vehMarkers) if (!seen.has(id)){ vehLayer.removeLayer(mk); vehMarkers.delete(id); }
+  for (const [id, tl] of trailLines) if (!seen.has(id)){ trailLayer.removeLayer(tl); trailLines.delete(id); prevPos.delete(id); }
 }
 
-function updateTls(tlsData) {
+function updateTls(tlsData){
   if (!tlsData) return;
-  for (const [id, p] of Object.entries(tlsData)) {
+  for (const [id, p] of Object.entries(tlsData)){
     if (tlsMarkers.has(id)) continue;
-    const place = PLACES.find(x => x.id === p.id) || {name:id, road:'', zone:''};
-    const color = ZONE_COLORS[place.zone] || 'var(--accent-blue)';
-    const mk = L.circleMarker([p.lat, p.lon], {
-      radius: 9, color: '#fff', weight: 2,
-      fillColor: color, fillOpacity: 0.9
-    });
-    mk.bindPopup('<b>' + place.name + '</b><br>' + place.road +
-      '<br><span style="color:' + color + '">Zone: ' + place.zone + '</span>');
+    const place = PLACES.find(x => x.id === p.id) || { name: p.name || id };
+    const mk = L.circleMarker([p.lat, p.lon], { radius:8, color:'#0b0f17', weight:2,
+      fillColor:'#38bdf8', fillOpacity:0.95 });
+    mk.bindPopup('<b>' + (place.name || p.name || ('Junction ' + (p.id + 1))) + '</b>');
     mk.addTo(map);
-    tlsMarkers.set(id, { mk: mk, idx: p.id, place: place });
+    const appr = (p.approaches || []).map(a => {
+      const am = L.circleMarker([a.lat, a.lon], { radius:4, color:'#0b0f17', weight:1.4,
+        fillColor:'#f43f5e', fillOpacity:0.95 });
+      am.addTo(map); return am;
+    });
+    tlsMarkers.set(id, { mk, idx: p.id, appr });
     tlsLatLngs.push([p.lat, p.lon]);
   }
-  if (!framed && tlsLatLngs.length >= 5) {
+  if (!framed && tlsLatLngs.length >= 5){
     framed = true;
-    map.fitBounds(L.latLngBounds(tlsLatLngs), { padding: [60, 60] });
+    map.fitBounds(L.latLngBounds(tlsLatLngs), { padding:[70, 70] });
   }
 }
 
-function updateTlsState(locs) {
-  for (const [id, obj] of tlsMarkers) {
+function updateTlsState(locs){
+  for (const [, obj] of tlsMarkers){
     const loc = locs[String(obj.idx)];
     if (!loc) continue;
     const q = loc.queue || 0;
-    const base = ZONE_COLORS[obj.place.zone] || 'var(--accent-blue)';
-    const qColor = q > 25 ? '#f85149' : (q > 10 ? '#d29922' : base);
-    obj.mk.setStyle({ fillColor: qColor, radius: q > 25 ? 13 : 9, color: '#fff' });
+    const sig = loc.signal === 'green' ? '#22c55e' : loc.signal === 'yellow' ? '#f5a524'
+              : loc.signal === 'red' ? '#f43f5e' : '#38bdf8';
+    obj.mk.setStyle({ fillColor: sig, radius: q > 25 ? 13 : (q > 10 ? 11 : 8),
+      color: loc.is_stall ? '#f43f5e' : '#0b0f17', weight: loc.is_stall ? 3 : 2 });
+    const states = loc.approach_states || [];
+    (obj.appr || []).forEach((am, i) => {
+      const s = states[i];
+      am.setStyle({ fillColor: s === 'green' ? '#22c55e' : s === 'yellow' ? '#f5a524' : '#f43f5e' });
+    });
   }
 }
 
-function qLevel(q) {
-  if (q <= 0) return {cls:'q-low', txt:'0'};
-  if (q <= 10) return {cls:'q-low', txt:q};
-  if (q <= 25) return {cls:'q-mid', txt:q};
-  return {cls:'q-high', txt:q};
+// ===== Signals & Control panel (built once, updated in place) =====
+let signalPanelBuilt = false;
+const inflowLast = {};
+
+function buildSignalPanel(places, inflow){
+  const host = $('signal-panel');
+  if (!host) return;
+  host.innerHTML = places.slice().sort((a, b) => a.id - b.id).map(p => {
+    const init = Math.round((inflow && inflow[String(p.id)]) || 0);
+    const nm = p.name || ('Junction ' + (p.id + 1));
+    return `<div class="sig-card" id="sc-${p.id}">
+      <div class="sig-top">
+        <span class="sig-lamp" id="sd-${p.id}"></span>
+        <span class="sig-id"><span class="sig-name">${nm}<span id="stag-${p.id}"></span></span></span>
+        <span class="sig-now" id="snow-${p.id}">—</span>
+      </div>
+      <div class="sig-serving" id="sserv-${p.id}">waiting for simulation data…</div>
+      <div class="sig-stats">
+        <span class="sig-stat"><i>Queue</i><b id="sq-${p.id}">0</b></span>
+        <span class="sig-stat"><i>Wait</i><b id="sw-${p.id}">0s</b></span>
+        <span class="sig-stat"><i>Passed</i><b id="sp-${p.id}">0</b></span>
+        <span class="sig-stat"><i>Rate</i><b id="sr-${p.id}">0</b></span>
+      </div>
+      <div class="sig-ctl">
+        <span class="cap">Inflow</span>
+        <input type="range" min="0" max="60" step="1" id="si-${p.id}" value="${init}"
+          oninput="onInflow(${p.id},this.value,false)" onchange="onInflow(${p.id},this.value,true)">
+        <span class="ival" id="siv-${p.id}">${init}/min</span>
+      </div>
+      <div class="sig-ctl burst">
+        <span class="cap">Add</span>
+        <button onclick="burst(${p.id},10)">+10</button>
+        <button onclick="burst(${p.id},25)">+25</button>
+        <button onclick="burst(${p.id},50)">+50</button>
+      </div>
+    </div>`;
+  }).join('');
+  signalPanelBuilt = true;
 }
 
-function renderIntersections(locs) {
-  const c=document.getElementById('locations-container');
-  let rows='';
-  for (const zone of ZONES) {
-    const color=ZONE_COLORS[zone]||'#888';
-    for (const p of PLACES.filter(x=>x.zone===zone)) {
-      const l=locs&&locs[p.id]?locs[p.id]:null;
-      const hasCars = l && l.count > 0;
-      const spd = hasCars ? (l.speed*3.6).toFixed(0) : '–';
-      const ql = l ? qLevel(l.queue) : {cls:'q-low', txt:'–'};
-      const wait = l ? Math.round(l.wait) : '–';
-      rows+='<tr>'
-        +'<td><div class="nm">'+p.name+'</div><div class="zr">'+zone+' · '+p.road+'</div></td>'
-        +'<td><span class="q-lvl '+ql.cls+'">'+ql.txt+'</span></td>'
-        +'<td class="'+(l?'':'stale')+'">'+(l?wait:'–')+'s</td>'
-        +'<td class="'+(l?'':'stale')+'">'+(l?l.count:'–')+'</td>'
-        +'<td class="'+(hasCars?'':'stale')+'">'+spd+'</td>'
-        +'</tr>';
-    }
+function updateSignalPanel(locs){
+  if (!signalPanelBuilt) return;
+  for (const p of PLACES){
+    const l = locs && (locs[p.id] != null ? locs[p.id] : locs[String(p.id)]);
+    const lamp = $('sd-' + p.id);
+    if (!lamp || !l) continue;
+    const sig = l.signal || '';
+    lamp.className = 'sig-lamp ' + sig;
+    const col = sig === 'green' ? '#22c55e' : sig === 'yellow' ? '#f5a524' : sig === 'red' ? '#f43f5e' : '#647089';
+    const now = $('snow-' + p.id);
+    now.textContent = (sig === 'green' ? 'GREEN' : sig === 'yellow' ? 'CHANGING' : sig === 'red' ? 'RED' : '—')
+      + (l.time_to_switch > 0 ? ' · ' + l.time_to_switch + 's' : '');
+    now.style.color = col;
+
+    const g = Array.isArray(l.phase_groups) ? l.phase_groups.find(x => x.state === 'green') : null;
+    const serv = $('sserv-' + p.id);
+    serv.textContent = l.is_stall ? ('⚠ gridlock — ' + (l.switch_reason || 'queue not clearing'))
+      : sig === 'yellow' ? 'switching phase…'
+      : g ? ('now serving the ' + g.axis + ' approach · ' + g.queue + ' queued')
+      : sig === 'green' ? 'corridor through-movement flowing'
+      : (l.switch_reason || 'cross-street phase — corridor stopped');
+    serv.style.color = l.is_stall ? '#f43f5e' : 'var(--muted)';
+
+    setText('sq-' + p.id, l.queue ?? 0);
+    setText('sw-' + p.id, Math.round(l.wait ?? 0) + 's');
+    setText('sp-' + p.id, l.crossed ?? 0);
+    setText('sr-' + p.id, l.served_rate ?? 0);
+
+    const tag = $('stag-' + p.id);
+    if (tag) tag.innerHTML = l.is_stall ? '<span class="tag stall">STALL</span>'
+      : l.recovering ? '<span class="tag recover">RECOVERING</span>' : '';
+    const card = $('sc-' + p.id);
+    if (card) card.classList.toggle('stall', !!l.is_stall);
   }
-  c.innerHTML='<div class="chart-title">Controlled Intersections ('+PLACES.length+')</div>'
-    +'<table class="int-table"><thead><tr>'
-    +'<th>Intersection</th><th>Queue</th><th>Wait</th><th>Cars</th><th>Speed</th>'
-    +'</tr></thead><tbody>'+rows+'</tbody></table>';
 }
 
-function renderFleet(s) {
-  const types=['motorcycle','car','microbus','bus','tempo'];
-  const colors=['#00cc00','#e03030','#0066ff','#ff8800','#cc44cc'];
-  const labels=['Motorcycle','Car','Microbus','Bus','Tempo'];
-  const fHtml='<div class="chart-title">Fleet</div><div id="fleet">'
-    +types.map((t,i)=>'<div class="fleet-item"><span class="fleet-dot" style="background:'+colors[i]+'"></span>'
-      +'<div class="fleet-count">'+(s[t]||0)+'</div><div class="fleet-label">'+labels[i]+'</div></div>').join('')
-    +'</div>';
-  document.getElementById('fleet-wrap').innerHTML=fHtml;
+// ===== controls =====
+function toast(msg){
+  let t = $('toast');
+  if (!t){ t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 1900);
+}
+function onInflow(idx, v, commit){
+  setText('siv-' + idx, v + '/min');
+  const now = Date.now();
+  if (commit || now - (inflowLast[idx] || 0) > 150){
+    inflowLast[idx] = now;
+    fetch('/api/inflow?tls_id=' + idx + '&rate=' + v).catch(() => {});
+  }
+}
+// The real outcome (N of M entered / N cleared) comes back from the backend
+// via stats.burst_msg + a monotonic stats.burst_seq; fetchData() toasts it.
+let lastBurstSeq = -1;
+function burst(idx, n){
+  fetch('/api/burst?tls_id=' + idx + '&count=' + n).catch(() => {});
+  const p = PLACES.find(x => x.id === idx);
+  toast('Adding ' + n + ' vehicles at ' + (p ? p.name : 'junction ' + (idx + 1)) + '…');
+}
+function releasePlatoon(n){
+  fetch('/api/burst?tls_id=ALL&count=' + n).catch(() => {});
+  toast('Releasing ' + n + ' vehicles across the corridor…');
+}
+function clearJam(){
+  fetch('/api/clear').catch(() => {});
+  toast('Clearing jammed vehicles…');
+}
+let peakSliderInit = false;
+function onPeak(v){
+  v = Number(v);
+  setText('peak-vph', v ? v.toLocaleString() : 'off');
+  fetch('/api/peak?vph=' + v).catch(() => {});
+}
+function clearInflow(){
+  for (const p of PLACES){
+    const s = $('si-' + p.id);
+    if (s) s.value = 0;
+    setText('siv-' + p.id, '0/min');
+    fetch('/api/inflow?tls_id=' + p.id + '&rate=0').catch(() => {});
+  }
+  toast('Inflow reset to zero');
 }
 
-function drawChart(canvasId, data, color) {
-  const cv = document.getElementById(canvasId);
+let overrideOn = false;   // true = fixed-time forced on all signals
+function toggleOverride(){
+  const next = overrideOn ? 'ai' : 'manual';
+  fetch('/api/override?tls_id=ALL&state=' + next).catch(() => {});
+  toast(next === 'manual' ? 'Switched all signals to fixed-time' : 'Resumed adaptive control');
+}
+function renderOverride(disabled){
+  overrideOn = Array.isArray(disabled) && disabled.includes('ALL');
+  const b = $('override-btn');
+  if (!b) return;
+  b.className = 'btn btn-full ' + (overrideOn ? 'btn-fixed' : 'btn-adaptive');
+  b.textContent = overrideOn ? '⏸  Fixed-time override — tap to resume adaptive'
+                             : '✦  Adaptive control ON — tap to switch to fixed-time';
+}
+
+// ===== AI Safety panel =====
+function jName(i){ const p = PLACES.find(x => x.id === i); return p ? p.name : ('J' + (i + 1)); }
+
+function renderSafety(s, events){
+  const sf = s && s.safety;
+  if (!sf) return;
+  const env = sf.envelope || {};
+  const clearing = sf.clearing_junctions || [], recovering = sf.recovering_junctions || [];
+  const stalled = sf.stalled_junctions || [], manual = sf.manual_junctions || [];
+  const nAct = clearing.length + recovering.length + stalled.length;
+
+  const banner = $('safety-banner');
+  if (sf.mode === 'manual'){
+    banner.className = 'manual';
+    setText('sb-title', 'MANUAL OVERRIDE ACTIVE');
+    setText('sb-sub', (manual.length === 0 || manual.length >= PLACES.length
+      ? 'All signals' : manual.map(jName).join(', ')) + ' on fixed-time — human is in control');
+  } else if (nAct > 0){
+    banner.className = 'warn';
+    setText('sb-title', nAct + ' SAFETY INTERVENTION' + (nAct === 1 ? '' : 'S') + ' ACTIVE');
+    setText('sb-sub', 'Guardrails engaged — the controller is holding the corridor safe while it recovers');
+  } else {
+    banner.className = '';
+    setText('sb-title', 'ALL GUARDRAILS NOMINAL');
+    setText('sb-sub', 'Adaptive control operating inside its safety envelope');
+  }
+
+  const mv = $('sf-mode-val');
+  mv.textContent = sf.mode === 'manual' ? 'MANUAL — human' : 'ADAPTIVE — AI';
+  mv.className = sf.mode === 'manual' ? 'man' : 'ai';
+  const ob = $('sf-override-btn');
+  ob.className = 'btn btn-full ' + (sf.mode === 'manual' ? 'btn-fixed' : 'btn-adaptive');
+  ob.textContent = sf.mode === 'manual'
+    ? '⏸  Manual override — tap to hand back to adaptive'
+    : '✋  Take manual control (fixed-time)';
+
+  const cell = (id, n) => { const el = $(id); if (!el) return;
+    el.querySelector('b').textContent = n; el.classList.toggle('hot', n > 0); };
+  cell('sf-c-clear', clearing.length);
+  cell('sf-c-recover', recovering.length);
+  cell('sf-c-stall', stalled.length);
+  cell('sf-c-unclog', sf.auto_unclogs || 0);
+
+  const chips = [];
+  clearing.forEach(i => chips.push(`<span class="sf-chip">${jName(i)} · clearing</span>`));
+  recovering.forEach(i => chips.push(`<span class="sf-chip">${jName(i)} · recovery</span>`));
+  stalled.forEach(i => chips.push(`<span class="sf-chip">${jName(i)} · stall</span>`));
+  $('sf-chips').innerHTML = chips.join('');
+
+  const c = sf.counts || {};
+  const rows = [
+    ['Minimum green — no strobing', (env.min_green_s ?? '–') + ' s'],
+    ['Maximum green — corridor / cross', (env.max_green_corridor_s ?? '–') + ' / ' + (env.max_green_cross_s ?? '–') + ' s'],
+    ['All-red clearance before conflicting greens', env.all_red_clearance ? 'on · ' + (c.clearance_steps || 0) + ' used' : 'off'],
+    ['Minimum-service — no starved approach', env.min_service ? '≤ ' + (env.starve_guard_s ?? '–') + ' s · ' + (c.min_service || 0) + ' used' : 'standby'],
+    ['Demand-aware stall recovery', env.demand_aware_recovery ? 'on · ' + (c.recovery_cycles || 0) + ' cycles' : 'off'],
+    ['Auto-unclog safety net', 'armed · ' + (sf.auto_unclogs || 0) + ' fired'],
+    ['Human override to fixed-time', 'always available'],
+  ];
+  $('sf-env').innerHTML = rows.map(([l, v]) =>
+    `<div class="row"><span class="ck">✓</span><span class="lbl">${l}</span><span class="val">${v}</span></div>`).join('');
+
+  const host = $('sf-events');
+  if (Array.isArray(events) && events.length){
+    host.innerHTML = events.map(e => {
+      const start = e.event === 'stall_start';
+      const msg = start
+        ? `${e.junction} — stall detected, forcing a recovery cycle`
+        : `${e.junction} — recovered${e.duration_s != null ? ' after ' + e.duration_s + ' s' : ''}`;
+      return `<div class="sf-ev ${start ? 'warn' : 'ok'}"><span class="t">${e.sim_time || ''}</span><span class="m">${msg}</span></div>`;
+    }).join('');
+  } else {
+    host.innerHTML = '<div class="sf-ev-empty">No safety events yet — corridor within envelope.</div>';
+  }
+}
+
+function renderFleet(fleet){
+  const types = ['motorcycle','car','microbus','bus','tempo'];
+  const colors = ['#5ad19a','#e5544b','#4f8bf2','#f59a3c','#b06be6'];
+  const labels = ['Motorcycle','Car','Microbus','Bus','Tempo'];
+  const vals = types.map(t => fleet[t] || 0);
+  const max = Math.max(1, ...vals);
+  $('fleet-wrap').innerHTML = '<div class="sec-label">Fleet composition</div><div id="fleet">'
+    + types.map((t, i) => `<div class="fl"><span class="fl-name">${labels[i]}</span>`
+      + `<span class="fl-track"><span class="fl-bar" style="width:${vals[i] / max * 100}%;background:${colors[i]}"></span></span>`
+      + `<span class="fl-n">${vals[i]}</span></div>`).join('') + '</div>';
+}
+
+function drawChart(canvasId, data, color){
+  const cv = $(canvasId);
   if (!cv) return;
   const ctx = cv.getContext('2d');
-  const w = cv.width, h = cv.height;
-  ctx.clearRect(0, 0, w, h);
+  const cssW = cv.clientWidth || 300, cssH = cv.clientHeight || 88, dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(cssW * dpr)){ cv.width = cssW * dpr; cv.height = cssH * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cssW, cssH);
   if (data.length < 2) return;
-  const mn = Math.min(...data), mx = Math.max(...data);
-  const span = (mx - mn) || 1;
+  const mn = Math.min(...data), mx = Math.max(...data), span = (mx - mn) || 1;
+  const X = i => (i / (data.length - 1)) * (cssW - 2) + 1;
+  const Y = v => cssH - 4 - ((v - mn) / span) * (cssH - 12);
   ctx.beginPath();
-  ctx.strokeStyle = color; ctx.lineWidth = 1.5;
-  ctx.lineJoin = 'round';
-  for (let i = 0; i < data.length; i++) {
-    const x = (i / (data.length - 1)) * (w - 2) + 1;
-    const y = h - 3 - ((data[i] - mn) / span) * (h - 6);
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-  ctx.strokeStyle = 'var(--glass-border)'; ctx.lineWidth = 0.5;
-  ctx.beginPath(); ctx.moveTo(0, h-1); ctx.lineTo(w, h-1); ctx.stroke();
+  ctx.moveTo(X(0), cssH);
+  data.forEach((v, i) => ctx.lineTo(X(i), Y(v)));
+  ctx.lineTo(X(data.length - 1), cssH);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0, 0, 0, cssH);
+  grad.addColorStop(0, color + '44');
+  grad.addColorStop(1, color + '00');
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath();
+  data.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.strokeStyle = color; ctx.lineWidth = 1.75; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(X(data.length - 1), Y(data[data.length - 1]), 2.6, 0, 7);
+  ctx.fillStyle = color; ctx.fill();
 }
 
-function setTab(name) {
-  document.getElementById('tab-overview').className = name==='overview'?'active':'';
-  document.getElementById('tab-live').className = name==='live'?'active':'';
-  document.getElementById('tab-ints').className = name==='ints'?'active':'';
-  document.getElementById('pane-overview').className = name==='overview'?'tab-pane active':'tab-pane';
-  document.getElementById('pane-live').className = name==='live'?'tab-pane active':'tab-pane';
-  document.getElementById('pane-ints').className = name==='ints'?'tab-pane active':'tab-pane';
+function setTab(name){
+  for (const t of ['control','safety','metrics','about']){
+    $('tab-' + t).classList.toggle('active', t === name);
+    $('pane-' + t).classList.toggle('active', t === name);
+  }
+  if (name === 'metrics'){
+    drawChart('chart-wait', waitHist, '#f5a524');
+    drawChart('chart-reward', vehHist, '#22c55e');
+  }
 }
 
 let serverUp = false;
-function setStatus(text, up) {
+function setStatus(text, up){
   serverUp = up;
-  document.getElementById('map-status').className = up ? '' : 'off';
-  document.getElementById('map-status-text').textContent = text;
+  const ms = $('map-status');
+  if (ms) ms.className = up ? '' : 'off';
+  setText('map-status-text', text);
+  const sp = $('status-pill');
+  if (sp){ sp.className = 'status-pill ' + (up ? '' : 'off'); setText('status-pill-text', up ? 'LIVE' : 'OFFLINE'); }
 }
 
-// Fetch with reconnect + backoff (starts 300ms, caps at 3s)
+// ===== poll loop (reconnect + backoff, 300 ms → 3 s) =====
 let pollDelay = 300;
-async function fetchData() {
+async function fetchData(){
   try {
-    const r = await fetch('/data'); const d = await r.json();
+    const r = await fetch('/data');
+    const d = await r.json();
     if (!serverUp) pollDelay = 300;
-    setStatus('Live | ' + simTime, true);
 
-    if (d.roads) drawRoads(d.roads);
-    vehicles=d.vehicles||{}; stats=d.stats||{}; locations=d.locations||{};
-    simTime=d.time||'00:00'; simStep=d.step||0;
+    loadScene();
+    if (Array.isArray(d.places) && d.places.length) PLACES = d.places;
+    vehicles = d.vehicles || {}; stats = d.stats || {}; locations = d.locations || {};
+    simTime = d.time || '00:00'; simStep = d.step || 0;
     if (d.tls_points) updateTls(d.tls_points);
+    renderOverride(d.disabled_tls);
 
-    const s=stats; const totalVeh=s.total_vehicles||0;
-    const speedKph=(s.speed||0)*3.6; const halted=s.halted||0;
-    const totalWait=s.wait||0; const pct=s.progress||0;
-    const arrived=s.arrived||0;
-    const elapsedMin=simTime.split(':').reduce((a,b)=>a*60+ +b,0)||1;
+    const s = stats;
+    const totalVeh = s.total_vehicles || 0;
+    const speedKph = (s.speed || 0) * 3.6;
+    const totalWait = s.wait || 0;
+    const pct = s.progress || 0;
+    const elapsedSec = simTime.split(':').reduce((a, b) => a * 60 + +b, 0) || 1;
 
-    // Warming-up state: no arrivals yet in a short demo window
-    const warming = simStep > 0 && arrived === 0;
-    document.getElementById('kpi-vehicles').textContent=totalVeh;
-    document.getElementById('kpi-speed').textContent=speedKph.toFixed(0);
-    document.getElementById('kpi-halted').textContent=halted;
-    document.getElementById('kpi-wait').textContent=totalWait.toFixed(0);
-    const tpEl=document.getElementById('kpi-throughput');
-    if (arrived === 0) { tpEl.textContent='…'; tpEl.className='kpi-value kpi-warm'; }
-    else { tpEl.textContent=((arrived)/elapsedMin).toFixed(1); tpEl.className='kpi-value'; }
+    setText('sim-time', simTime);
+    setText('sim-step', 'step ' + simStep);
+    setText('sim-progress', pct.toFixed(0) + '%');
+    const pf = $('progress-fill'); if (pf) pf.style.width = pct + '%';
 
-    document.getElementById('sum-arrived').textContent = arrived===0 ? '0' : arrived;
-    document.getElementById('sum-departed').textContent = s.departed||0;
-    document.getElementById('sum-maxq').textContent = s.max_queue||0;
-    document.getElementById('sum-tls').textContent = s.tls||0;
+    setText('kpi-vehicles', totalVeh);
+    setText('kpi-speed', speedKph.toFixed(0));
+    setText('kpi-wait', totalWait.toFixed(0));
+    setText('kpi-halted', s.halted || 0);
+    setText('kpi-throughput', simStep < 3 ? '–'
+      : ((s.crossed_total || 0) / Math.max(1, elapsedSec / 60)).toFixed(1));
 
-    document.getElementById('sim-progress').textContent=pct.toFixed(0)+'%';
-    document.getElementById('progress-fill').style.width=pct+'%';
+    setText('sum-passed', s.crossed_total || 0);
+    setText('sum-arrived', s.arrived || 0);
+    setText('sum-departed', s.departed || 0);
+    setText('sum-maxq', s.max_queue || 0);
+    setText('sum-tls', s.tls || 0);
 
-    renderIntersections(locations);
+    const inj = s.injected || 0, pend = s.injected_pending || 0;
+    setText('inj-status', (inj || pend)
+      ? (inj + ' added vehicle' + (inj === 1 ? '' : 's') + ' live'
+         + (pend ? ' · ' + pend + ' waiting to enter (entry busy)' : ''))
+      : '');
+    const isEl = $('inj-status');
+    if (isEl) isEl.style.color = pend > 0 ? 'var(--wait)' : 'var(--faint)';
+
+    // authoritative result of the last Add/Release/Clear action
+    if (s.burst_seq != null && s.burst_seq !== lastBurstSeq) {
+      if (lastBurstSeq !== -1 && s.burst_msg) toast(s.burst_msg);
+      lastBurstSeq = s.burst_seq;
+    }
+
+    // peak-hour demand panel
+    const tgt = s.peak_vph || 0, rn = s.peak_rate_now || 0, rec = s.recoveries || 0;
+    const psl = $('peak-slider');
+    if (psl && !peakSliderInit) { psl.value = tgt; setText('peak-vph', tgt ? tgt.toLocaleString() : 'off'); peakSliderInit = true; }
+    setText('peak-flow', tgt
+      ? ('actually entering ~' + Math.round(rn).toLocaleString() + '/h'
+         + (rn < tgt * 0.9 ? ' (throttled — corridor full)' : ''))
+      : '');
+    setText('peak-note', tgt
+      ? (rec ? 'Corridor self-recovered from gridlock ' + rec + '×' : '')
+      : 'Peak demand off — running on the sliders / bursts only.');
+
+    if (PLACES.length && !signalPanelBuilt) buildSignalPanel(PLACES, d.inflow || {});
+    updateSignalPanel(locations);
+    renderSafety(stats, d.stall_events);
     updateVehicles(vehicles);
     updateTlsState(locations);
-    renderFleet(s);
 
-    waitHist.push(totalWait); if (waitHist.length>80) waitHist.shift();
-    vehHist.push(totalVeh); if (vehHist.length>80) vehHist.shift();
-    drawChart('chart-wait', waitHist, '#f85149');
-    drawChart('chart-reward', vehHist, '#3fb950');
+    const fleet = { motorcycle:0, car:0, microbus:0, bus:0, tempo:0 };
+    for (const [id, v] of Object.entries(vehicles)){
+      if (id === '_bounds') continue;
+      const t = v[6];
+      if (t in fleet) fleet[t]++;
+    }
+    renderFleet(fleet);
 
-    const n=Object.keys(vehicles).length-(vehicles._bounds?1:0);
-    setStatus('Live | '+n+' vehicles | '+simTime, true);
-  } catch(e) {
+    waitHist.push(totalWait); if (waitHist.length > 80) waitHist.shift();
+    vehHist.push(totalVeh);  if (vehHist.length > 80) vehHist.shift();
+    if ($('pane-metrics').classList.contains('active')){
+      setText('chart-wait-v', Math.round(totalWait) + ' s');
+      setText('chart-veh-v', totalVeh);
+      drawChart('chart-wait', waitHist, '#f5a524');
+      drawChart('chart-reward', vehHist, '#22c55e');
+    }
+
+    const n = Object.keys(vehicles).length - (vehicles._bounds ? 1 : 0);
+    if (s.finished) {
+      setStatus('Run complete · ' + simTime + ' simulated', true);
+      const sp = $('status-pill');
+      if (sp) { sp.className = 'status-pill'; setText('status-pill-text', 'COMPLETE'); }
+    } else {
+      setStatus('Live · ' + n + ' vehicles · ' + simTime, true);
+    }
+  } catch (e) {
     setStatus('Reconnecting to simulation…', false);
     pollDelay = Math.min(pollDelay * 2, 3000);
   }
 }
 
-function loop() {
-  fetchData().then(() => {
-    setTimeout(loop, pollDelay);
-  }).catch(() => {
-    setTimeout(loop, pollDelay);
-  });
+function loop(){
+  fetchData().finally(() => setTimeout(loop, pollDelay));
 }
 loop();
+window.addEventListener('resize', () => {
+  if ($('pane-metrics').classList.contains('active')){
+    drawChart('chart-wait', waitHist, '#f5a524');
+    drawChart('chart-reward', vehHist, '#22c55e');
+  }
+});
 </script>
 </body>
 </html>
