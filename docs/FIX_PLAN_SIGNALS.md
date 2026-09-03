@@ -1,0 +1,282 @@
+# Signal Gridlock — Diagnosis & Fix Record
+
+**Branch:** `fix-signal-gridlock-demo`
+**Symptom:** in the live web demo (`scripts/demo_web.py`) the corridor locks up
+with vehicles stationary under a green signal — most visibly at New Baneshwor
+Chowk (`data/corridor.json` idx 2), the fused 12-phase mega-signal.
+
+Companion to **`FIX_PLAN_gridlock_and_signals.md`** (repo root), which owns the
+Day-1/2/3 schedule and the `P0-x`/`P1-x` items. This file records the per-bug
+diagnosis and what was changed, one section per commit.
+
+## Ground rules for this branch
+
+- `data/corridor.json` stays **byte-identical** — it is not regenerated. Bug 1
+  gets a runtime-only fix in `scripts/demo_web.py`.
+- Simulation-dynamics changes go behind a CLI flag, **off by default**
+  (`FIX_PLAN_gridlock_and_signals.md §3`). Pure crash/correctness fixes land
+  unflagged. Bug 1 is the one deliberate exception: its flag defaults **on**,
+  because `demo_web.py` has no reproducibility contract.
+- One commit per bug.
+
+## Verification method
+
+After each fix:
+
+```
+DEMO_DEBUG=1 python3 scripts/demo_web.py --demo        # ~900 action steps
+```
+
+(`--speed 0 --steps 900 --port <free>` for a fast headless check — the pace knob
+only adds wall-clock sleeps, the simulation and the `[ctl]` log are identical.)
+
+Watch New Baneshwor (idx 2):
+
+- its queue in the `[ctl]` log (`q={…}` for its stages) / in
+  `sim_data["locations"]["2"]["q_hist"]` should **drain to ≤ `CLEARED_Q` (1)
+  within ~2 cycles** instead of climbing monotonically;
+- `sim_data["locations"]["2"]["signal"]` should read **`"red"`** while a cross
+  phase runs (not a permanent `"green"`).
+
+---
+
+## Bug 1 — instant switch between conflicting greens, no clearance interval
+
+**Path:** live demo. **Fix is runtime-only; `data/corridor.json` untouched.**
+
+### Root cause
+
+1. `scripts/build_corridor.py:79-80` `_is_green()` treats *any* `g`/`G` in a
+   phase state as "green". `:103-104` `_is_yellow()` is `("y" in state) and not
+   _is_green(state)`. The fused transition phases at the joined signals keep a
+   permissive slip-lane `g` (e.g. Maitighar `'Gyyrrr'` / `'Grryyy'`, New
+   Baneshwor `'rrryyyy…Ggg…'`), so they are classified **green**, land in
+   `green_idx`, and never satisfy `_is_yellow()`.
+2. `_junction_record()` (`scripts/build_corridor.py:264-268`) therefore writes
+   `yellow_after = {}` for **New Baneshwor (idx 2)** and **Maitighar (idx 3)**,
+   and a sparse map for the Thapathali clusters — **idx 6** greens `0/1/8/9` and
+   **idx 5** greens have no `yellow_after` entry. Confirmed by reading
+   `data/corridor.json`.
+3. `phase_axis` misclassification (same `_is_green` over-count feeding the
+   bearing vote) yields `corridor_phases = []` for **idx 2** and **idx 0**
+   (`Ring Rd East (P1)`). Confirmed in `data/corridor.json`.
+4. In the demo controller, `scripts/demo_web.py` `_switch()` did:
+
+   ```python
+   ya = self._yellow_after[tid].get(self._phase[tid])
+   if ya is None:
+       self._commit_green(tid, nxt)      # instant green -> conflicting green
+       return
+   ```
+
+   With no `yellow_after` entry, every stage change at idx 2/3/5/6 jumped
+   straight from one green to a conflicting green with **no yellow and no
+   all-red** — vehicles mid-junction get an instant red, the box locks, and the
+   queue never discharges under a signal the widget still calls green.
+5. `subscribe()` did `self._corridor_phases[tid] = cj or greens`, so when
+   `corridor_phases` was `[]` it fell back to the **entire** green set →
+   `signal_state()` (`scripts/demo_web.py:625-638`) reported `"green"` for every
+   phase at idx 2 and idx 0, hiding the stall.
+
+### Fix applied (`scripts/demo_web.py` only)
+
+- `QueueActuatedController.__init__` takes `clearance: bool = True`.
+- `subscribe()` records, per junction: `self._allred_state[tid] = "r" *
+  len(phases[0].state)` and `self._program[tid] = logic.programID`.
+- `_switch()`, `ya is None` branch, when `self.clearance`:
+
+  ```python
+  traci.trafficlight.setRedYellowGreenState(tid, self._allred_state[tid])
+  traci.trafficlight.setPhaseDuration(tid, self.HOLD)
+  self._clearance_active.add(tid)
+  self._pending[tid] = nxt
+  self._mode[tid]    = "yellow"
+  self._phase[tid]   = -1      # sentinel: no real phase during the clearance step
+  ```
+
+  The existing `_mode == "yellow"` branch in `_control()` commits `self._pending`
+  on the next action step — one action-step (`DELTA_TIME` = 5 s) of all-red, then
+  the new green. The `-1` sentinel keeps `signal_state()` off the `cur in
+  corridor` path so the lamp renders amber ("CHANGING"), not green, during the
+  clearance; nothing in the dashboard renders `served_phase` as a number.
+- **`setRedYellowGreenState` swaps the TLS onto an anonymous single-phase
+  program**, so a plain `setPhase(tid, g)` afterwards throws *"phase index g not
+  in range [0,0]"*. New `_restore_program(tid)` calls
+  `traci.trafficlight.setProgram(tid, self._program[tid])` and clears the
+  `_clearance_active` flag; it is invoked at the top of `_commit_green()` and
+  `_free_run()` (the latter covers a manual-override toggle landing mid-clearance).
+- `subscribe()` corridor-phase fallback: when `corridor_phases` is empty, pick
+  the **single** green phase whose served approach edges best overlap
+  `j["approach_edges"]`, instead of the whole green set. `signal_state()` then
+  reports `"green"` for exactly that phase and `"red"` for the rest. (Because the
+  set-cover seed `corridor_stage = max(corr or greens, key=nlanes)` already
+  resolved to the busiest phase, the stage list is unchanged.)
+- CLI: `--signal-clearance` / `--no-signal-clearance`
+  (`argparse.BooleanOptionalAction`, **default `True`**), passed to the
+  controller as `clearance=`.
+
+### Verification
+
+`DEMO_DEBUG=1 python3 scripts/demo_web.py --demo --speed 0 --steps 900` (headless):
+
+- **New Baneshwor (idx 2)** `/data`: `signal: "green"`, `served_phase: 10`, and
+  `phase_groups` = `[(10,'green'), (8,'red'), (0,'red'), (2,'red'), (4,'red'),
+  (6,'red')]` — a single green phase with the rest **red**, where before the
+  fallback made every phase report `"green"`.
+- idx 2 `q_hist` = `[3,4,4,3,3,3,3,5,4,6,7,7,4,5,5,5,1,1,1,2]` — oscillates and
+  drains to ≤ 2 each cycle, `is_stall: False`; it does **not** climb
+  monotonically.
+- Clearance steps (`_control` log `cur=-1 mode=yellow`) fired 20× at idx 2, 8× at
+  idx 3, 13× at idx 6 over ~300 action steps — exactly the junctions with empty /
+  sparse `yellow_after` — with **no** `TraCIException` on the following
+  `setPhase`.
+- **Ring Rd East (idx 0)**: `phase_groups: [(0,'green')]`, `queue: 0`.
+- `git diff --stat data/corridor.json` → no change.
+
+The Thapathali clusters (idx 5/6) still stall under sustained peak demand — that
+is phase starvation (Bug 2) and genuine demand > discharge capacity at those
+fragile signals, not the Bug 1 box-lock.
+
+### Option B (deferred — the "proper" fix)
+
+Broaden `_is_yellow()` in `scripts/build_corridor.py` to
+`"y" in state.lower()` (drop `and not _is_green`) so mixed `g`+`y` transition
+phases are recognised as yellow, dropped from `green_idx`, and `yellow_after` /
+`phase_axis` / `corridor_phases` come out correct for every junction; then
+regenerate `data/corridor.json`. **Not done on this branch** — it rewrites
+per-junction phase metadata consumed by both code paths and the `tls_id`-derived
+`CORRIDOR_TLS`, and needs its own revalidation. Do it the next time
+`corridor.json` is legitimately rebuilt.
+
+---
+
+## Bug 2 — queue-actuated controller starves a phase that never reaches CALL_THRESH
+
+**Path:** live demo. Does not touch `data/corridor.json`.
+
+### Root cause
+
+`scripts/demo_web.py` `_control()` → `next_called()` only rotates to a stage
+whose queue is `>= self.CALL_THRESH` (= 3). A movement holding a queue of 1–2 is
+never "called", while the current stage keeps its green because its own queue is
+`> CLEARED_Q` (= 1). With no minimum-service floor, that approach can sit
+unserved indefinitely — a green that never comes for that direction.
+
+### Fix (planned) — minimum-service fallback, flag-gated
+
+- `self._last_served[tid][stage] = self._step`, updated in `_commit_green`.
+- In `_control()`, right after `q = self._queue_by_phase(tid)`, before the normal
+  ladder:
+
+  ```python
+  if MIN_SERVICE:
+      starved = [s for s in stages
+                 if self._step - self._last_served[tid].get(s, 0) >= STARVE_STEPS
+                 and q.get(s, 0.0) > 0]
+      if starved and el >= self.MIN_GREEN and self._mode[tid] == "green":
+          return self._switch(tid, starved[0], f"min-service → phase {starved[0]}")
+  ```
+
+  `STARVE_STEPS = ceil(STARVE_S / DELTA_TIME)`. Reuses `_switch()` so it inherits
+  Bug 1's clearance step.
+- CLI: `--min-service` (default **off**) and `--starve-s` (default 90).
+
+### Verification
+
+_(pending)_
+
+---
+
+## Bug 3 — per-approach green state only computed for New Baneshwor
+
+**Path:** live demo. Does not touch `data/corridor.json`. No flag (display only).
+
+### Root cause
+
+`scripts/demo_web.py:1286` `APPROACH_JUNCTIONS = {"new baneshwor chowk"}`. Only
+junctions in that set get their `approaches` list populated
+(`scripts/demo_web.py:1300-1304`), so `appr_states`
+(`scripts/demo_web.py:1491-1497`) is `[]` for every other junction and `/data`
+carries no served-direction information for them. On the map a junction then
+shows a green dot over stopped cross-traffic with no way to tell whether the
+corridor movement is actually green — indistinguishable from the Bug 1 failure.
+
+### Fix (planned)
+
+Compute `approaches` for **all** junctions via the existing
+`_approach_points(j["approach_edges"], cx, cy)` helper
+(`scripts/demo_web.py:1217-1263`); keep the hand-pinned `NB_FIXED_APPROACHES`
+only for New Baneshwor. `green_approach_edges()`
+(`scripts/demo_web.py:618-623`) already yields the lit edge set per phase, so
+`appr_states` then populates everywhere.
+
+### Verification
+
+_(pending)_
+
+---
+
+## Bug 5 — KeyError on `time_since_last_green` for green phases past index 3
+
+**Path:** RL / eval (`env/sumo_env.py`). Does not touch `data/corridor.json`.
+Unflagged pure bugfix.
+
+### Root cause
+
+`env/sumo_env.py:143` and `:204` seed
+`self.time_since_last_green = {tls: {p: 0.0 for p in range(self.n_phases)} …}`
+with `N_PHASES = 4`. `step()` at `:237-241` and `action_masks()` at `:371` then
+iterate `for p in green`, where `green` is the real program's green-phase set —
+`{0..11}` for New Baneshwor, past index 3 for the Thapathali clusters — so the
+first `step()` on the corridor env raises `KeyError`.
+`scripts/render_demo_video.py` already carries a local `defaultdict` guard in its
+`RenderEnv.reset` for exactly this.
+
+### Fix (planned)
+
+```python
+from collections import defaultdict
+self.time_since_last_green = {t: defaultdict(float) for t in self.tls_ids}
+```
+
+at `env/sumo_env.py:143` and `:204`. The `defaultdict` also covers
+`action_masks()` at `:371`. The `RenderEnv.reset` override in
+`scripts/render_demo_video.py` becomes redundant and can be dropped.
+
+### Verification
+
+```
+python3 -c "from env.sumo_env import KathmanduTrafficEnv; e=KathmanduTrafficEnv(); \
+e.reset(); [e.step(e.action_space.sample()) for _ in range(200)]"
+```
+
+runs clean (no `KeyError`).
+
+---
+
+## Deferred — no code change on this branch
+
+### Bug 4 — `--time-to-teleport -1` freezes blocked lanes (RL/eval only)
+
+`--time-to-teleport -1` appears in `env/sumo_env.py:190`,
+`data/kathmandu.sumocfg`, and `scripts/render_demo_video.py:66` — a single
+fully-gridlocked vehicle never teleports and its lane stays frozen for the rest
+of the episode. **Not a live-demo bug:** `scripts/demo_web.py:1353` already
+passes `--time-to-teleport 90` on the SUMO command line, which overrides the
+sumocfg. If addressed later, change it **only** in the video renderer's own `cmd`
+list (to `120`), never the shared `sumo_cmd` default or the sumocfg — a non-`-1`
+value shifts throughput/wait and would move the frozen `evaluate.py` numbers.
+
+### Bug 6 — action space capped at 4 phases (RL/eval only)
+
+`env/sumo_env.py:139` `MultiDiscrete([self.n_phases] * self.n_tls)` with
+`N_PHASES = 4`, while corridor junctions have up to 12 phases; the observation
+one-hot at `:269-271` is likewise capped. The policy can never select or observe
+phases 4–11, including the ones that serve the corridor through-movement at New
+Baneshwor. The correct per-junction count keys off the actual program length,
+`len(traci.trafficlight.getAllProgramLogics(tls_id)[0].phases)` (already read in
+`_subscribe()`, already recorded per junction in `data/corridor.json` as
+`n_phases`), as a **ragged** `MultiDiscrete`. That changes `action_space` and
+`observation_space` shape → the trained checkpoint no longer loads → full retrain
++ re-run of the 5×5 evaluation, out of scope per
+`FIX_PLAN_gridlock_and_signals.md §8`. Present as a results-slide limitation.

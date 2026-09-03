@@ -379,16 +379,22 @@ class QueueActuatedController:
     RECOVER_STEPS = 24        # how many action steps a recovery lasts (~120 s)
     HOLD = 100000.0           # setPhaseDuration "hold indefinitely" sentinel
 
-    def __init__(self, junctions: list):
+    def __init__(self, junctions: list, clearance: bool = True):
         self.junctions = junctions
         self.by_idx = {j["idx"]: j for j in junctions}
         self.tls_ids = [j["tls_id"] for j in junctions]
         self.idx_of = {j["tls_id"]: j["idx"] for j in junctions}
+        # Bug 1: insert an all-red clearance step before switching between two
+        # conflicting greens at a junction that has no dedicated yellow phase.
+        self.clearance = clearance
 
         self._lanes_by_tls: dict = {}      # tls -> [controlled lanes] (metrics)
         self._phase_lanes: dict = {}       # tls -> {phase -> {incoming lane ids}}
         self._green_phases: dict = {}      # tls -> {green phase idx}
         self._corridor_phases: dict = {}   # tls -> {green phase idx on the EW axis}
+        self._allred_state: dict = {}      # tls -> "rrrr…" state string (clearance)
+        self._program: dict = {}           # tls -> SUMO program id (to restore after clearance)
+        self._clearance_active: set = set()  # tls currently held on the all-red override
         self._phase_axis: dict = {}        # tls -> {phase idx -> "EW"|"NS"}
         self._yellow_after: dict = {}      # tls -> {green idx -> yellow idx}
         self._stages: dict = {}            # tls -> [corridor phase, cross phase, ...]
@@ -427,10 +433,26 @@ class QueueActuatedController:
                 plane[pi] = served
             self._green_phases[tid] = greens
             self._phase_lanes[tid] = plane
+            self._allred_state[tid] = "r" * len(phases[0].state)
+            self._program[tid] = logic.programID
 
             axis_json = {int(k): v for k, v in j.get("phase_axis", {}).items()}
             self._phase_axis[tid] = axis_json
             cj = set(j.get("corridor_phases", [])) & greens
+            if not cj:
+                # corridor_phases is [] in corridor.json for the fused signals
+                # (New Baneshwor idx 2, Ring Rd East idx 0). Falling back to the
+                # whole green set makes signal_state report "green" for every
+                # phase (Bug 1) — instead pick the SINGLE green phase whose served
+                # approaches best overlap this junction's approach edges.
+                appr = set(j.get("approach_edges", []))
+                if appr:
+                    def _ovl(g):
+                        return len({ln.rsplit("_", 1)[0]
+                                    for ln in plane.get(g, ())} & appr)
+                    best = max(greens, key=_ovl, default=None)
+                    if best is not None and _ovl(best):
+                        cj = {best}
             self._corridor_phases[tid] = cj or greens
 
             jya = {int(k): v for k, v in j.get("yellow_after", {}).items()}
@@ -519,14 +541,24 @@ class QueueActuatedController:
                       f"q={{{', '.join(f'{p}:{q.get(p,0):.0f}' for p in st)}}} "
                       f"— {self._reason.get(tid)}", flush=True)
 
+    def _restore_program(self, tid: str):
+        """Undo a Bug-1 all-red clearance: setRedYellowGreenState puts the TLS on
+        an anonymous single-phase program, so the original multi-phase program
+        must be reselected before setPhase() can address a real phase index."""
+        if tid in self._clearance_active:
+            traci.trafficlight.setProgram(tid, self._program[tid])
+            self._clearance_active.discard(tid)
+
     def _free_run(self, tid: str):
         """Manual override — let SUMO's own fixed-time program advance."""
+        self._restore_program(tid)
         traci.trafficlight.setPhaseDuration(tid, 3)
         self._phase[tid] = int(traci.trafficlight.getPhase(tid))
         self._mode[tid] = "green" if self._phase[tid] in self._green_phases[tid] else "yellow"
         self._reason[tid] = "manual override — fixed-time"
 
     def _commit_green(self, tid: str, g: int):
+        self._restore_program(tid)
         traci.trafficlight.setPhase(tid, g)
         traci.trafficlight.setPhaseDuration(tid, self.HOLD)
         self._phase[tid] = g
@@ -543,6 +575,19 @@ class QueueActuatedController:
         self._reason[tid] = reason
         ya = self._yellow_after[tid].get(self._phase[tid])
         if ya is None:                       # no dedicated yellow (e.g. Maitighar)
+            if self.clearance:
+                # Bug 1: the fused transition phases keep a slip-lane 'g', so
+                # build_corridor.py never recorded a yellow_after entry for this
+                # green. Hold one action-step of all-red as an unconditional
+                # clearance instead of an instant green -> conflicting-green.
+                # _control's "yellow" branch commits self._pending next tick.
+                traci.trafficlight.setRedYellowGreenState(tid, self._allred_state[tid])
+                traci.trafficlight.setPhaseDuration(tid, self.HOLD)
+                self._clearance_active.add(tid)
+                self._pending[tid] = nxt
+                self._mode[tid] = "yellow"
+                self._phase[tid] = -1        # sentinel: no real phase mid-clearance
+                return
             self._commit_green(tid, nxt)
             return
         traci.trafficlight.setPhase(tid, ya)
@@ -1127,6 +1172,13 @@ def main():
                          "travel THROUGH several downstream junctions to a corridor "
                          "exit — a real journey. 'junction': just cross the one "
                          "junction (for stress-testing a single signal in isolation).")
+    ap.add_argument("--signal-clearance", action=argparse.BooleanOptionalAction,
+                    default=True,
+                    help="Bug 1 fix: hold one action-step of all-red before "
+                         "switching between conflicting greens at a junction with "
+                         "no dedicated yellow phase (New Baneshwor, Maitighar, the "
+                         "Thapathali clusters). On by default; --no-signal-clearance "
+                         "restores the old instant green->green switch.")
     args = ap.parse_args()
 
     # resolve the pace/demand knobs — --demo bumps the ones you didn't set yourself
@@ -1379,7 +1431,7 @@ def main():
         _C.VAR_TELEPORT_STARTING_VEHICLES_IDS,
     ])
 
-    controller = QueueActuatedController(junctions)
+    controller = QueueActuatedController(junctions, clearance=args.signal_clearance)
     controller.subscribe()
 
     if _inject_mode["v"] == "corridor":
