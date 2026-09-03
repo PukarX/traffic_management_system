@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import time
@@ -19,9 +20,14 @@ if not SUMO_HOME:
     SUMO_HOME = os.path.abspath(SUMO_HOME)
     os.environ["SUMO_HOME"] = SUMO_HOME
 
-NET_FILE = os.path.join(os.path.dirname(__file__), "../data/kathmandu.net.xml")
-ROUTE_FILE = os.path.join(os.path.dirname(__file__), "../data/kathmandu.rou.xml")
-CONFIG_FILE = os.path.join(os.path.dirname(__file__), "../data/kathmandu.sumocfg")
+_DATA = os.path.join(os.path.dirname(__file__), "../data")
+# Prefer the TLS-augmented network (extra signals added at real chowks that OSM
+# leaves unsignalised — see scripts/patch_net_tls.py) when it is present.
+_NET_PLAIN = os.path.join(_DATA, "kathmandu.net.xml")
+_NET_TLS = os.path.join(_DATA, "kathmandu_tls.net.xml")
+NET_FILE = _NET_TLS if os.path.exists(_NET_TLS) else _NET_PLAIN
+ROUTE_FILE = os.path.join(_DATA, "kathmandu.rou.xml")
+CONFIG_FILE = os.path.join(_DATA, "kathmandu.sumocfg")
 
 # Legacy set (scattered across the city; NOT road-connected -> no spatial
 # message passing). Kept for back-compat / ablation only.
@@ -38,10 +44,11 @@ CITY_TLS = [
     'cluster_1835496817_3493974276_6441599049',      # Ganga Devi Marg / Buddhanagar
 ]
 
-# Primary control set: a road-CONNECTED urban corridor (12 signals, single
-# connected component via SUMO roads, ~2.2 x 0.76 km). Every signal has 8-11
-# road-neighbours inside the set -> meaningful spatial structure for the TGNN.
-CORRIDOR_TLS = [
+# Legacy 12-signal RL corridor (single connected component, ~2.2 x 0.76 km near
+# Koteshwor). Kept as a stable list so scripts that load the pre-existing PPO/TGNN
+# checkpoints (evaluate.py, the training harnesses) still import something with the
+# 12-signal / 5808-dim observation shape those checkpoints expect.
+LEGACY_CORRIDOR_TLS = [
     '1825190201',
     '2168884088',
     '2168897190',
@@ -55,6 +62,24 @@ CORRIDOR_TLS = [
     'cluster_2177065994_2177065996',
     'cluster_3499457560_9078305977',
 ]
+
+# Primary control set: the Tinkune -> Tripureshwor demo corridor, resolved from
+# data/corridor.json (written by scripts/build_corridor.py). Falls back to the
+# legacy 12-signal set if that file is missing.
+CORRIDOR_JSON = os.path.join(os.path.dirname(__file__), "../data/corridor.json")
+
+
+def load_corridor_junctions():
+    """Return the parsed junction list from data/corridor.json (or [])."""
+    try:
+        with open(CORRIDOR_JSON, encoding="utf-8") as f:
+            return json.load(f).get("junctions", [])
+    except (OSError, ValueError):
+        return []
+
+
+_corridor = load_corridor_junctions()
+CORRIDOR_TLS = [j["tls_id"] for j in _corridor] or list(LEGACY_CORRIDOR_TLS)
 
 DELTA_TIME = 5      # seconds per action step
 MIN_GREEN = 10      # minimum green time in seconds
