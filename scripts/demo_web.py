@@ -1336,7 +1336,7 @@ def main():
     args.traffic_scale = (args.traffic_scale if args.traffic_scale is not None
                           else (0.22 if args.demo else 0.16))
     args.peak_vph = (args.peak_vph if args.peak_vph is not None
-                     else (2600 if args.demo else 3200))
+                     else (1600 if args.demo else 3200))
 
     junctions = load_corridor_junctions()
     if not junctions:
