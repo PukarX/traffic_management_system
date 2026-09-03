@@ -381,7 +381,8 @@ class QueueActuatedController:
     HOLD = 100000.0           # setPhaseDuration "hold indefinitely" sentinel
 
     def __init__(self, junctions: list, clearance: bool = True,
-                 min_service: bool = False, starve_s: float = 90.0):
+                 min_service: bool = False, starve_s: float = 90.0,
+                 smart_recovery: bool = True):
         self.junctions = junctions
         self.by_idx = {j["idx"]: j for j in junctions}
         self.tls_ids = [j["tls_id"] for j in junctions]
@@ -392,6 +393,11 @@ class QueueActuatedController:
         # Bug 2: force-serve any stage not served for > starve_s while it has a
         # queue, so a movement that never reaches CALL_THRESH can't starve.
         self.min_service = min_service
+        # Bug 7: during stall recovery, round-robin only through stages that
+        # actually have a queue (worst first) instead of every stage blindly —
+        # the blind cycle holds the jammed approach red while empty cross phases
+        # get 16-28 s of green each.
+        self.smart_recovery = smart_recovery
         self.starve_steps = max(1, math.ceil(starve_s / DELTA_TIME))
 
         self._lanes_by_tls: dict = {}      # tls -> [controlled lanes] (metrics)
@@ -632,10 +638,26 @@ class QueueActuatedController:
                     return p
             return corridor_p if corridor_p != cur else None
 
-        # ── stall recovery: fixed round-robin through EVERY stage ──
+        # ── stall recovery: round-robin flush ──
         if self._step < self._recover_until.get(tid, 0):
             span = self.RECOVER_CORRIDOR_S if on_corridor else self.RECOVER_CROSS_S
             if el >= span and len(stages) > 1:
+                if self.smart_recovery:
+                    # Bug 7: rotate to the most backed-up OTHER stage, but only
+                    # if it has a real queue. If `cur` is still jammed and
+                    # nothing else is queued, keep serving `cur` — never hand
+                    # green to an empty approach while `cur` is jammed.
+                    others = [p for p in stages if p != cur]
+                    called = [p for p in others if q.get(p, 0.0) >= self.CALL_THRESH]
+                    if not called and cur_q <= self.CLEARED_Q:
+                        # `cur` has drained too — move to whatever has the most
+                        # cars rather than sit on an empty green.
+                        called = [p for p in others if q.get(p, 0.0) > self.CLEARED_Q]
+                    if called:
+                        nxt = max(called, key=lambda p: q.get(p, 0.0))
+                        return self._switch(tid, nxt,
+                                            f"recovery — flush phase {nxt} (q {q.get(nxt, 0):.0f})")
+                    return self._hold(tid, f"recovery — flushing {cur_q:.0f} (sole demand)")
                 return self._switch(tid, stages[(cur_i + 1) % len(stages)],
                                     "recovery — round-robin flush")
             return self._hold(tid, "recovery — flushing")
@@ -1209,6 +1231,14 @@ def main():
     ap.add_argument("--starve-s", type=float, default=90.0,
                     help="Seconds a stage may go unserved before --min-service "
                          "forces it (default 90).")
+    ap.add_argument("--smart-recovery", action=argparse.BooleanOptionalAction,
+                    default=True,
+                    help="Bug 7 fix: during stall recovery, round-robin only "
+                         "through stages that actually have a queue (worst first) "
+                         "instead of every stage — the blind cycle holds the "
+                         "jammed approach red while empty cross phases get 16-28 s "
+                         "of green. On by default; --no-smart-recovery restores "
+                         "the old blind round-robin.")
     args = ap.parse_args()
 
     # resolve the pace/demand knobs — --demo bumps the ones you didn't set yourself
@@ -1467,7 +1497,8 @@ def main():
 
     controller = QueueActuatedController(junctions, clearance=args.signal_clearance,
                                          min_service=args.min_service,
-                                         starve_s=args.starve_s)
+                                         starve_s=args.starve_s,
+                                         smart_recovery=args.smart_recovery)
     controller.subscribe()
 
     if _inject_mode["v"] == "corridor":

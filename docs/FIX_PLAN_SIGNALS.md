@@ -28,6 +28,7 @@ diagnosis and what was changed, one section per commit.
 | `fix(demo): minimum-service fallback…` (Bug 2) | `scripts/demo_web.py` — `--min-service` / `--starve-s` (default off) |
 | `fix(demo): per-approach signal state for all junctions` (Bug 3) | `scripts/demo_web.py` — no flag |
 | `fix(env): defaultdict for time_since_last_green` (Bug 5) | `env/sumo_env.py` — unflagged crash fix |
+| `fix(demo): demand-aware stall recovery` (Bug 7) | `scripts/demo_web.py` — `--smart-recovery` (default on) |
 | Bugs 4 & 6 | no code change — see **Deferred** |
 
 ## Verification method
@@ -320,6 +321,77 @@ Note: `action_masks()` still raises `IndexError: index 32 out of bounds` at
 is the **`n_phases = 4` sizing assumption = Bug 6**, deferred; `action_masks()`
 is on no live path (MaskablePPO is not wired up). The `defaultdict` change fixes
 the `KeyError`, not this `IndexError`.
+
+---
+
+## Bug 7 — stall recovery round-robins through empty phases (found from a demo screenshot)
+
+**Path:** live demo. Does not touch `data/corridor.json`. Flag `--smart-recovery`
+/ `--no-smart-recovery`, **default on** (demo-facing, no reproducibility
+contract — same treatment as Bug 1). **Not a TGNN issue:** `scripts/demo_web.py`
+runs the `QueueActuatedController`, never the trained model.
+
+### Root cause
+
+Once a junction trips `is_stall`, `step()` sets
+`self._recover_until[tid] = self._step + RECOVER_STEPS` (~120 s) and `_control()`'s
+recovery branch does, every `RECOVER_CORRIDOR_S` / `RECOVER_CROSS_S` seconds:
+
+```python
+return self._switch(tid, stages[(cur_i + 1) % len(stages)],
+                    "recovery — round-robin flush")
+```
+
+`stages[(cur_i + 1) % len(stages)]` is the *next* stage in the list with **no
+check for whether it has any traffic**. A jammed 5-stage junction then gives
+16–28 s of green to each empty cross approach while the real queue sits red and
+keeps growing, which re-arms the stall, which keeps it in recovery
+indefinitely. Diagnostic at step 186 (default config):
+
+```
+[ctl] 6 stages=[6,0,8] cur=0 mode=green q={6:17, 0:2, 8:2} — recovery — round-robin flush
+      phase_groups: [(6,'red',17), (0,'green',0), (8,'red',0)]
+[ctl] 5 stages=[4,0,6] cur=4 mode=green q={4:0, 0:18, 6:1}  — recovery — flushing
+```
+
+idx 6 holds green on phase 0 (**0 cars**) while phase 6 has **17 queued and is
+red**; idx 5 serves phase 4 (**0 cars**) while phase 0 has **18**. That is the
+"red light, empty cross street, jammed corridor" in the screenshot.
+
+### Fix applied (`scripts/demo_web.py`)
+
+In `_control()`'s recovery branch, when `self.smart_recovery`: instead of the
+blind `stages[cur_i + 1]`, pick the **most backed-up other stage that has a real
+queue** (`q ≥ CALL_THRESH`); if `cur` has itself drained (`≤ CLEARED_Q`), move to
+the most-queued other stage even below `CALL_THRESH`; if nothing else is queued,
+`_hold(cur)` — never hand green to an empty approach while `cur` is jammed. The
+old blind round-robin stays available under `--no-smart-recovery`. This is a
+guard inside the existing recovery branch, not a new scheduler.
+
+### Verification
+
+`DEMO_DEBUG=1 python3 scripts/demo_web.py --demo --speed 0 --steps 400` (default
+config, `--smart-recovery` on), ~200 steps — same load point as the diagnostic
+above:
+
+| junction | before (blind round-robin) | after |
+|----------|----------------------------|-------|
+| idx 6 Thapathali | phase 6 `red` @ 17 queued, phase 0 `green` @ 0 | phase 6 **`green`** @ 13, phases 0/8 `red` @ 0 |
+| idx 5 Thapathali South | serving phase 4 @ 0 while phase 0 @ 18 | serving phase 0 **`green`** @ 18, phases 4/6 `red` |
+
+- **0** `recovery — round-robin flush` events over the whole run (it was the
+  dominant recovery action before); the log is now `recovery — flushing N (sole
+  demand)` / `flush phase N (q …)`.
+- idx 6 `q_hist` `19→8` then steady ~13 instead of climbing; idx 5 no longer
+  pinned at 22. 0 phase-range crashes.
+
+### Note — capacity limit still applies
+
+Even with demand-aware recovery, the Thapathali clusters (idx 5/6) can stay
+saturated if corridor inflow genuinely exceeds their discharge rate (spillback
+fills the junction box, so green does not clear it). Bug 7 stops the controller
+from *wasting* green on empty phases; it does not add capacity. The
+`_auto_unclog` safety net (`_BIGQ_ON = 30`) still catches a truly stuck junction.
 
 ---
 
