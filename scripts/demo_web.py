@@ -1379,10 +1379,14 @@ def main():
             _jx, _jy = net.convertLonLat2XY(j["lon"], j["lat"])
         except Exception:
             _jx = _jy = 0.0
+        # Bug 3: derive one signal post per approach direction for EVERY junction
+        # (was New Baneshwor only), so /data.locations[k].approach_states carries
+        # the served direction everywhere and the map can show which way each
+        # junction is serving. New Baneshwor keeps its hand-pinned post positions.
+        geom = _approach_points(j.get("approach_edges", []), _jx, _jy)
         approaches = (
-            _fixed_approaches(NB_FIXED_APPROACHES,
-                              _approach_points(j.get("approach_edges", []), _jx, _jy))
-            if j["name"].strip().lower() in APPROACH_JUNCTIONS else []
+            _fixed_approaches(NB_FIXED_APPROACHES, geom)
+            if j["name"].strip().lower() in APPROACH_JUNCTIONS else geom
         )
         tls_points[j["tls_id"]] = {
             "id": j["idx"], "lon": j["lon"], "lat": j["lat"], "name": j["name"],

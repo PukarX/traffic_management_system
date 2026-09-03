@@ -228,18 +228,36 @@ carries no served-direction information for them. On the map a junction then
 shows a green dot over stopped cross-traffic with no way to tell whether the
 corridor movement is actually green — indistinguishable from the Bug 1 failure.
 
-### Fix (planned)
+### Fix applied (`scripts/demo_web.py`, no flag)
 
-Compute `approaches` for **all** junctions via the existing
-`_approach_points(j["approach_edges"], cx, cy)` helper
-(`scripts/demo_web.py:1217-1263`); keep the hand-pinned `NB_FIXED_APPROACHES`
-only for New Baneshwor. `green_approach_edges()`
-(`scripts/demo_web.py:618-623`) already yields the lit edge set per phase, so
-`appr_states` then populates everywhere.
+In `main()`'s scene-build loop, `geom = _approach_points(j.get("approach_edges",
+[]), _jx, _jy)` is now computed for **every** junction; `approaches` is
+`_fixed_approaches(NB_FIXED_APPROACHES, geom)` only when the junction is in
+`APPROACH_JUNCTIONS` (New Baneshwor), else `geom` itself — previously the `else`
+branch was `[]`. `green_approach_edges()` already yields the lit edge set per
+phase, and the metrics loop's `appr_states` comprehension already reads
+`tls_points[tid]["approaches"]`, so populating it is all that was needed.
 
 ### Verification
 
-_(pending)_
+`DEMO_DEBUG=1 python3 scripts/demo_web.py --demo` — `/data` snapshot at action
+step 38, every junction's `locations[k].approach_states` is now non-empty (was
+`[]` for all but idx 2):
+
+| idx | junction | approach_states |
+|-----|----------|-----------------|
+| 0 | Ring Rd East (P1) | `['green']` |
+| 1 | Tinkune | `['green','red','green']` |
+| 2 | New Baneshwor Chowk | `['yellow','yellow','yellow','yellow']` (mid Bug-1 clearance) |
+| 3 | Maitighar | `['yellow','yellow']` |
+| 5 | Thapathali South (P6) | `['yellow','yellow','yellow','yellow']` |
+| 6 | Thapathali | `['yellow','yellow','yellow','yellow']` |
+| 7 | Tripureshwor | `['green','red','green']` |
+
+Post counts match the real approach directions (Tinkune/Tripureshwor 3,
+Maitighar 2, Thapathali 4). Each entry is `"yellow"` when the junction is
+amber/clearing, else `"green"`/`"red"` per direction from the live phase (idx 1
+& 7: two through approaches green, the cross approach red). No flag, no crash.
 
 ---
 
