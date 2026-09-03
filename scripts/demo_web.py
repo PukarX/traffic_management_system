@@ -109,7 +109,10 @@ _PEAK_WEIGHTS: dict = {}           # junction idx -> share of the ambient rate
 _PEAK_SOFT_HALT = 120.0           # corridor "getting full" — throttle bites hard here
 _last_autoclear: dict = {}         # key ("ALL" or junction idx) -> last auto-clear step
 _bigq_since: dict = {}             # junction idx -> step its queue first got stuck high
-_BIGQ_ON, _BIGQ_OFF = 30, 16      # queue enters / leaves the "stuck" band
+# The stuck band used to start at 30 — above where the Thapathali clusters settle
+# (~20-25) under peak demand, so the safety net never fired for them. Lowered so a
+# junction held in that band gets its jam head surgically cleared.
+_BIGQ_ON, _BIGQ_OFF = 20, 12      # queue enters / leaves the "stuck" band
 _STUCK_STEPS = 30                 # a queue stuck > this many action-steps (~2.5 min) is cleared
 
 # ── One-shot vehicle bursts (the "add N vehicles now" buttons) ────────────────

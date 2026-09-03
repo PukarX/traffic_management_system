@@ -30,6 +30,7 @@ diagnosis and what was changed, one section per commit.
 | `fix(env): defaultdict for time_since_last_green` (Bug 5) | `env/sumo_env.py` — unflagged crash fix |
 | `fix(demo): demand-aware stall recovery` (Bug 7) | `scripts/demo_web.py` — `--smart-recovery` (default on) |
 | `fix(demo): geometry-derived corridor phase` (Bug 8) | `scripts/demo_web.py` — `--corridor-align` (default on) |
+| `tune(demo): lower _auto_unclog trigger` | `scripts/demo_web.py` — `_BIGQ_ON` 30→20 so the safety net reaches the Thapathali queue band |
 | Bugs 4 & 6 | no code change — see **Deferred** |
 
 ## Verification method
@@ -460,6 +461,22 @@ help text calls it the "watch it saturate" setting). For a demo where the
 segment should visibly clear, run `--peak-vph 3500` or lower, or pull the
 Peak-hour slider down. `_auto_unclog` also catches a truly stuck junction — see
 the follow-up commit that lowers its trigger to the Thapathali queue band.
+
+### Full-stack check at the design rate
+
+`--demo --peak-vph 3500` (all fixes on), step 337: `wait 420`, `halted 14`,
+`max_queue 10`, **0 crashes**, `_auto_unclog` fired 4×.
+
+| idx | junction | queue | stall |
+|-----|----------|-------|-------|
+| 5 | Thapathali South | **0** | False (was pinned at 18–22 at 5000 veh/h) |
+| 2 / 3 | New Baneshwor / Maitighar | 2 | False |
+| 6 | Thapathali | 10 | True — residual on the 10-phase fused signal, held by `_auto_unclog` |
+| 0,1,4,7 | rest | 0 | False |
+
+So at the corridor's designed load the segment clears; only the 10-phase
+Thapathali mega-signal keeps a small residual, which would need a `corridor.json`
+rebuild (real per-phase geometry) to remove entirely.
 
 ---
 
