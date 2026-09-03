@@ -277,16 +277,19 @@ first `step()` on the corridor env raises `KeyError`.
 `scripts/render_demo_video.py` already carries a local `defaultdict` guard in its
 `RenderEnv.reset` for exactly this.
 
-### Fix (planned)
+### Fix applied (`env/sumo_env.py`, unflagged)
 
-```python
-from collections import defaultdict
-self.time_since_last_green = {t: defaultdict(float) for t in self.tls_ids}
-```
+`from collections import defaultdict` (joined the existing `deque` import); both
+seed sites (`__init__` and `reset()`) become
+`self.time_since_last_green = {tls: defaultdict(float) for tls in self.tls_ids}`.
+`defaultdict(float)` returns `0.0` for any phase index, matching the old seed for
+0..3, so `step()`'s `for p in green: … += DELTA_TIME / = 0.0` no longer
+`KeyError`s on green phases ≥ 4. It also removes the `time_since_last_green[…][p]`
+`KeyError` inside `action_masks()`.
 
-at `env/sumo_env.py:143` and `:204`. The `defaultdict` also covers
-`action_masks()` at `:371`. The `RenderEnv.reset` override in
-`scripts/render_demo_video.py` becomes redundant and can be dropped.
+`scripts/render_demo_video.py`'s local `RenderEnv.reset` `defaultdict` guard is
+now redundant but harmless; left in place because that file is untracked and out
+of scope for this commit (drop it whenever it's next touched).
 
 ### Verification
 
@@ -295,7 +298,17 @@ python3 -c "from env.sumo_env import KathmanduTrafficEnv; e=KathmanduTrafficEnv(
 e.reset(); [e.step(e.action_space.sample()) for _ in range(200)]"
 ```
 
-runs clean (no `KeyError`).
+runs clean — **`OK: 200 steps, no KeyError`** on the 8-junction corridor.
+`e._green_phases` confirms the phases that used to `KeyError`: New Baneshwor
+`joinedS_…` = `0..11`, Thapathali `cluster_103589515…` = `[0,1,2,4,6,8,9]`,
+Thapathali South `cluster_13459728134…` = `[0,2,3,4,6]`.
+
+Note: `action_masks()` still raises `IndexError: index 32 out of bounds` at
+`env/sumo_env.py` `mask[i * self.n_phases + p]` — the mask is sized
+`n_tls * n_phases` (= 32) but `p` ranges over the real green set (up to 11). That
+is the **`n_phases = 4` sizing assumption = Bug 6**, deferred; `action_masks()`
+is on no live path (MaskablePPO is not wired up). The `defaultdict` change fixes
+the `KeyError`, not this `IndexError`.
 
 ---
 
@@ -316,9 +329,14 @@ value shifts throughput/wait and would move the frozen `evaluate.py` numbers.
 
 `env/sumo_env.py:139` `MultiDiscrete([self.n_phases] * self.n_tls)` with
 `N_PHASES = 4`, while corridor junctions have up to 12 phases; the observation
-one-hot at `:269-271` is likewise capped. The policy can never select or observe
-phases 4–11, including the ones that serve the corridor through-movement at New
-Baneshwor. The correct per-junction count keys off the actual program length,
+one-hot at `:269-271` and the `n_tls * n_phases` masks in `_get_obs()` /
+`action_masks()` are likewise sized on `n_phases = 4`. The policy can never
+select or observe phases 4–11, including the ones that serve the corridor
+through-movement at New Baneshwor, and `action_masks()` raises
+`IndexError: index 32 out of bounds` at `mask[i * self.n_phases + p]` for any
+junction whose green set runs past index 3 (surfaced once Bug 5 removed the
+`KeyError` that used to mask it). The correct per-junction count keys off the
+actual program length,
 `len(traci.trafficlight.getAllProgramLogics(tls_id)[0].phases)` (already read in
 `_subscribe()`, already recorded per junction in `data/corridor.json` as
 `n_phases`), as a **ragged** `MultiDiscrete`. That changes `action_space` and

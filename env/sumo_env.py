@@ -2,7 +2,7 @@ import json
 import os
 import sys
 import time
-from collections import deque
+from collections import defaultdict, deque
 
 import gymnasium as gym
 import numpy as np
@@ -140,7 +140,11 @@ class KathmanduTrafficEnv(gym.Env):
 
         self.step_count = 0
         self.current_phase_duration = {tls: 0 for tls in self.tls_ids}
-        self.time_since_last_green = {tls: {p: 0.0 for p in range(self.n_phases)} for tls in self.tls_ids}
+        # Bug 5: keyed by the real green-phase indices, which run past n_phases-1
+        # for multi-phase junctions (New Baneshwor: 0..11) — a fixed range(4) dict
+        # KeyErrors in step() and action_masks(). defaultdict(float) returns 0.0
+        # for any phase index, same as the old seed for 0..3.
+        self.time_since_last_green = {tls: defaultdict(float) for tls in self.tls_ids}
         self._green_phases = {}
         self._history = deque(maxlen=HISTORY_STEPS)
 
@@ -201,7 +205,11 @@ class KathmanduTrafficEnv(gym.Env):
         self._subscribe()
         self.step_count = 0
         self.current_phase_duration = {tls: 0 for tls in self.tls_ids}
-        self.time_since_last_green = {tls: {p: 0.0 for p in range(self.n_phases)} for tls in self.tls_ids}
+        # Bug 5: keyed by the real green-phase indices, which run past n_phases-1
+        # for multi-phase junctions (New Baneshwor: 0..11) — a fixed range(4) dict
+        # KeyErrors in step() and action_masks(). defaultdict(float) returns 0.0
+        # for any phase index, same as the old seed for 0..3.
+        self.time_since_last_green = {tls: defaultdict(float) for tls in self.tls_ids}
 
         frame = self._get_frame()
         self._history.clear()
