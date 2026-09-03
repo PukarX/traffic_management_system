@@ -19,6 +19,17 @@ diagnosis and what was changed, one section per commit.
   because `demo_web.py` has no reproducibility contract.
 - One commit per bug.
 
+## Commits on this branch
+
+| commit | scope |
+|--------|-------|
+| `chore: snapshot pre-existing corridor-demo WIP…` | `scripts/demo_web.py` + `env/sumo_env.py` carried a large uncommitted rewrite on top of HEAD; snapshotted unchanged so the fixes below are reviewable one-per-bug diffs |
+| `fix(demo): all-red clearance step…` (Bug 1) | `scripts/demo_web.py` — `--signal-clearance` (default on) |
+| `fix(demo): minimum-service fallback…` (Bug 2) | `scripts/demo_web.py` — `--min-service` / `--starve-s` (default off) |
+| `fix(demo): per-approach signal state for all junctions` (Bug 3) | `scripts/demo_web.py` — no flag |
+| `fix(env): defaultdict for time_since_last_green` (Bug 5) | `env/sumo_env.py` — unflagged crash fix |
+| Bugs 4 & 6 | no code change — see **Deferred** |
+
 ## Verification method
 
 After each fix:
@@ -75,7 +86,7 @@ Watch New Baneshwor (idx 2):
    queue never discharges under a signal the widget still calls green.
 5. `subscribe()` did `self._corridor_phases[tid] = cj or greens`, so when
    `corridor_phases` was `[]` it fell back to the **entire** green set →
-   `signal_state()` (`scripts/demo_web.py:625-638`) reported `"green"` for every
+   `signal_state()` (`signal_state()`) reported `"green"` for every
    phase at idx 2 and idx 0, hiding the stall.
 
 ### Fix applied (`scripts/demo_web.py` only)
@@ -220,10 +231,10 @@ if a gentler nudge is wanted.
 
 ### Root cause
 
-`scripts/demo_web.py:1286` `APPROACH_JUNCTIONS = {"new baneshwor chowk"}`. Only
+`scripts/demo_web.py` `APPROACH_JUNCTIONS` `APPROACH_JUNCTIONS = {"new baneshwor chowk"}`. Only
 junctions in that set get their `approaches` list populated
-(`scripts/demo_web.py:1300-1304`), so `appr_states`
-(`scripts/demo_web.py:1491-1497`) is `[]` for every other junction and `/data`
+(the `approaches = …` ternary in the scene-build loop), so `appr_states`
+(the `appr_states` comprehension in the metrics loop) is `[]` for every other junction and `/data`
 carries no served-direction information for them. On the map a junction then
 shows a green dot over stopped cross-traffic with no way to tell whether the
 corridor movement is actually green — indistinguishable from the Bug 1 failure.
@@ -268,9 +279,9 @@ Unflagged pure bugfix.
 
 ### Root cause
 
-`env/sumo_env.py:143` and `:204` seed
+`env/sumo_env.py` seeds (in `__init__` and `reset()`)
 `self.time_since_last_green = {tls: {p: 0.0 for p in range(self.n_phases)} …}`
-with `N_PHASES = 4`. `step()` at `:237-241` and `action_masks()` at `:371` then
+with `N_PHASES = 4`. `step()` and `action_masks()` then
 iterate `for p in green`, where `green` is the real program's green-phase set —
 `{0..11}` for New Baneshwor, past index 3 for the Thapathali clusters — so the
 first `step()` on the corridor env raises `KeyError`.
@@ -316,10 +327,10 @@ the `KeyError`, not this `IndexError`.
 
 ### Bug 4 — `--time-to-teleport -1` freezes blocked lanes (RL/eval only)
 
-`--time-to-teleport -1` appears in `env/sumo_env.py:190`,
+`--time-to-teleport -1` appears in `env/sumo_env.py` `sumo_cmd`,
 `data/kathmandu.sumocfg`, and `scripts/render_demo_video.py:66` — a single
 fully-gridlocked vehicle never teleports and its lane stays frozen for the rest
-of the episode. **Not a live-demo bug:** `scripts/demo_web.py:1353` already
+of the episode. **Not a live-demo bug:** `scripts/demo_web.py` `main()` (the `sumo -c` Popen) already
 passes `--time-to-teleport 90` on the SUMO command line, which overrides the
 sumocfg. If addressed later, change it **only** in the video renderer's own `cmd`
 list (to `120`), never the shared `sumo_cmd` default or the sumocfg — a non-`-1`
@@ -329,7 +340,7 @@ value shifts throughput/wait and would move the frozen `evaluate.py` numbers.
 
 `env/sumo_env.py:139` `MultiDiscrete([self.n_phases] * self.n_tls)` with
 `N_PHASES = 4`, while corridor junctions have up to 12 phases; the observation
-one-hot at `:269-271` and the `n_tls * n_phases` masks in `_get_obs()` /
+one-hot in `_get_frame()` and the `n_tls * n_phases` masks in `_get_obs()` /
 `action_masks()` are likewise sized on `n_phases = 4`. The policy can never
 select or observe phases 4–11, including the ones that serve the corridor
 through-movement at New Baneshwor, and `action_masks()` raises
