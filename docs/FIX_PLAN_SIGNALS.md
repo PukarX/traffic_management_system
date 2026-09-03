@@ -162,28 +162,55 @@ never "called", while the current stage keeps its green because its own queue is
 `> CLEARED_Q` (= 1). With no minimum-service floor, that approach can sit
 unserved indefinitely — a green that never comes for that direction.
 
-### Fix (planned) — minimum-service fallback, flag-gated
+### Fix applied — minimum-service fallback, flag-gated (`scripts/demo_web.py`)
 
-- `self._last_served[tid][stage] = self._step`, updated in `_commit_green`.
-- In `_control()`, right after `q = self._queue_by_phase(tid)`, before the normal
-  ladder:
+- `QueueActuatedController(min_service=False, starve_s=90.0)`;
+  `self.starve_steps = max(1, math.ceil(starve_s / DELTA_TIME))` (added
+  `import math` at module scope).
+- `self._last_served[tid]` = `{stage: action_step}`, seeded in `subscribe()` and
+  updated in `_commit_green()` (`self._last_served.setdefault(tid, {})[g] =
+  self._step`).
+- `_control()`, immediately **after** the `el < MIN_GREEN` early return and
+  before `max_g`:
 
   ```python
-  if MIN_SERVICE:
+  if self.min_service:
       starved = [s for s in stages
-                 if self._step - self._last_served[tid].get(s, 0) >= STARVE_STEPS
+                 if s != cur
+                 and self._step - self._last_served[tid].get(s, 0) >= self.starve_steps
                  and q.get(s, 0.0) > 0]
-      if starved and el >= self.MIN_GREEN and self._mode[tid] == "green":
+      if starved and self._mode[tid] == "green":
           return self._switch(tid, starved[0], f"min-service → phase {starved[0]}")
   ```
 
-  `STARVE_STEPS = ceil(STARVE_S / DELTA_TIME)`. Reuses `_switch()` so it inherits
-  Bug 1's clearance step.
-- CLI: `--min-service` (default **off**) and `--starve-s` (default 90).
+  Placed after the min-green guard (so `el >= MIN_GREEN` already holds) and after
+  the stall-recovery block (recovery keeps priority). Reuses `_switch()`, so a
+  min-service switch also gets Bug 1's clearance step. `s != cur` stops a
+  sole-demand hold from "switching" a stage to itself.
+- CLI: `--min-service` (`store_true`, default **off**), `--starve-s` (default 90).
 
 ### Verification
 
-_(pending)_
+`DEMO_DEBUG=1 python3 scripts/demo_web.py --demo --min-service --starve-s 90
+--speed 0 --steps 900` (headless), ~570 action steps observed:
+
+- `min-service → phase N` fired 192× across junctions 1/2/3/4/7 — every stage of
+  the multi-stage junctions is now served on a bounded interval instead of being
+  left indefinitely below `CALL_THRESH`. Each fire routes through Bug 1's
+  clearance step (`[ctl] ... cur=-1 mode=yellow — min-service → phase N`).
+- **New Baneshwor (idx 2)** `/data`: `signal: "red"` while a cross phase runs
+  (`phase_groups` = phase 0 green, the other five red), `q_hist` =
+  `[0,0,0,1,2,3,4,0,1,1,2,1,1,1,2,3,3,3,3,0]` — oscillates 0–4 and clears each
+  cycle, `is_stall: False`.
+- With `--min-service` absent the `if self.min_service:` block is skipped — no
+  behaviour change, so `evaluate.py` / video reproducibility is untouched.
+
+The Thapathali clusters (idx 5/6) still stall under sustained 5000 veh/h — that
+is demand > green-discharge capacity at those signals, which minimum-service does
+not address (it prevents *starvation* of a low-queue phase; it does not add green
+time). Tuning note: at `--starve-s 90` the 6-stage mega-junctions hit the floor
+most cycles, so min-service effectively drives their rotation; raise `--starve-s`
+if a gentler nudge is wanted.
 
 ---
 

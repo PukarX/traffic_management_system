@@ -27,6 +27,7 @@ Endpoints:
 
 import argparse
 import json
+import math
 import os
 import socket
 import subprocess
@@ -379,7 +380,8 @@ class QueueActuatedController:
     RECOVER_STEPS = 24        # how many action steps a recovery lasts (~120 s)
     HOLD = 100000.0           # setPhaseDuration "hold indefinitely" sentinel
 
-    def __init__(self, junctions: list, clearance: bool = True):
+    def __init__(self, junctions: list, clearance: bool = True,
+                 min_service: bool = False, starve_s: float = 90.0):
         self.junctions = junctions
         self.by_idx = {j["idx"]: j for j in junctions}
         self.tls_ids = [j["tls_id"] for j in junctions]
@@ -387,6 +389,10 @@ class QueueActuatedController:
         # Bug 1: insert an all-red clearance step before switching between two
         # conflicting greens at a junction that has no dedicated yellow phase.
         self.clearance = clearance
+        # Bug 2: force-serve any stage not served for > starve_s while it has a
+        # queue, so a movement that never reaches CALL_THRESH can't starve.
+        self.min_service = min_service
+        self.starve_steps = max(1, math.ceil(starve_s / DELTA_TIME))
 
         self._lanes_by_tls: dict = {}      # tls -> [controlled lanes] (metrics)
         self._phase_lanes: dict = {}       # tls -> {phase -> {incoming lane ids}}
@@ -398,6 +404,7 @@ class QueueActuatedController:
         self._phase_axis: dict = {}        # tls -> {phase idx -> "EW"|"NS"}
         self._yellow_after: dict = {}      # tls -> {green idx -> yellow idx}
         self._stages: dict = {}            # tls -> [corridor phase, cross phase, ...]
+        self._last_served: dict = {}       # tls -> {stage -> action step last committed green}
         self._phase: dict = {}             # tls -> current phase idx (our view)
         self._elapsed: dict = {}           # tls -> seconds in current green
         self._mode: dict = {}              # tls -> "green" | "yellow"
@@ -496,6 +503,7 @@ class QueueActuatedController:
             self._pending[tid] = None
             self._recover_until[tid] = 0
             self._reason[tid] = "init"
+            self._last_served[tid] = {s: 0 for s in stages}   # Bug 2: min-service timer
 
             # + LAST_STEP_VEHICLE_ID_LIST so the metrics loop can count vehicles
             #   that leave the approach lanes (real pass-through throughput).
@@ -565,6 +573,7 @@ class QueueActuatedController:
         self._elapsed[tid] = 0.0
         self._mode[tid] = "green"
         self._pending[tid] = None
+        self._last_served.setdefault(tid, {})[g] = self._step   # Bug 2
 
     def _hold(self, tid: str, reason: str):
         traci.trafficlight.setPhase(tid, self._phase[tid])
@@ -633,6 +642,19 @@ class QueueActuatedController:
 
         if el < self.MIN_GREEN:
             return self._hold(tid, "min-green")
+
+        # ── Bug 2: minimum-service fallback ──
+        # A stage whose queue never reaches CALL_THRESH is never picked by
+        # next_called() and can starve forever. If any stage has gone unserved
+        # for longer than starve_steps while it still has a queue, force it.
+        if self.min_service:
+            starved = [s for s in stages
+                       if s != cur
+                       and self._step - self._last_served[tid].get(s, 0) >= self.starve_steps
+                       and q.get(s, 0.0) > 0]
+            if starved and self._mode[tid] == "green":
+                return self._switch(tid, starved[0],
+                                    f"min-service → phase {starved[0]}")
 
         max_g = self.MAX_GREEN_CORRIDOR if on_corridor else self.MAX_GREEN_CROSS
 
@@ -1179,6 +1201,14 @@ def main():
                          "no dedicated yellow phase (New Baneshwor, Maitighar, the "
                          "Thapathali clusters). On by default; --no-signal-clearance "
                          "restores the old instant green->green switch.")
+    ap.add_argument("--min-service", action="store_true",
+                    help="Bug 2 fix: force-serve any stage that has gone unserved "
+                         "for longer than --starve-s while it still has a queue, so "
+                         "a movement that never reaches the CALL_THRESH demand can't "
+                         "starve indefinitely. Off by default.")
+    ap.add_argument("--starve-s", type=float, default=90.0,
+                    help="Seconds a stage may go unserved before --min-service "
+                         "forces it (default 90).")
     args = ap.parse_args()
 
     # resolve the pace/demand knobs — --demo bumps the ones you didn't set yourself
@@ -1431,7 +1461,9 @@ def main():
         _C.VAR_TELEPORT_STARTING_VEHICLES_IDS,
     ])
 
-    controller = QueueActuatedController(junctions, clearance=args.signal_clearance)
+    controller = QueueActuatedController(junctions, clearance=args.signal_clearance,
+                                         min_service=args.min_service,
+                                         starve_s=args.starve_s)
     controller.subscribe()
 
     if _inject_mode["v"] == "corridor":
