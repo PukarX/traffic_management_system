@@ -43,7 +43,7 @@ from traci import constants as _C
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from env.sumo_env import (  # noqa: E402
-    CONFIG_FILE, NET_FILE,
+    CONFIG_FILE, NET_FILE, DEMO_NET_FILE,
     DELTA_TIME,
     _LANE_SUB_VARS,
     load_corridor_junctions,
@@ -153,6 +153,18 @@ def lonlat(x: float, y: float):
 
 VEH_RADIUS = {"motorcycle": 3, "car": 5, "microbus": 6, "bus": 8, "tempo": 4}
 _DEMO_VTYPES = ("motorcycle", "car", "microbus", "bus", "tempo")
+
+# When the demo runs on the small corridor net there is no base route file, so
+# SUMO has no vType definitions — provide them as an additional-file (copied from
+# data/kathmandu.rou.xml).
+_DEMO_VTYPE_XML = """<additional>
+    <vType id="motorcycle" length="2.50" maxSpeed="15.00" color="green"   accel="2.0" decel="4.0" sigma="0.5"/>
+    <vType id="car"        length="5.00" maxSpeed="13.90" color="red"     accel="2.6" decel="4.5" sigma="0.5"/>
+    <vType id="microbus"   length="7.00" maxSpeed="11.00" color="blue"    accel="1.5" decel="3.5" sigma="0.5"/>
+    <vType id="bus"        length="12.00" maxSpeed="9.00"  color="orange"  accel="1.2" decel="3.0" sigma="0.5"/>
+    <vType id="tempo"      length="4.50" maxSpeed="10.00" color="magenta" accel="1.8" decel="3.5" sigma="0.5"/>
+</additional>
+"""
 
 # ── Kathmandu landmark markers (static map context) ───────────────────────────
 KATHMANDU_LANDMARKS = [
@@ -1324,17 +1336,16 @@ def main():
     args.traffic_scale = (args.traffic_scale if args.traffic_scale is not None
                           else (0.22 if args.demo else 0.16))
     args.peak_vph = (args.peak_vph if args.peak_vph is not None
-                     else (3200 if args.demo else 3200))
+                     else (2600 if args.demo else 3200))
 
     junctions = load_corridor_junctions()
     if not junctions:
         print("FATAL: data/corridor.json not found — run scripts/build_corridor.py first")
         return
     if args.demo:
-        _burst_queue.append(("ALL", 80))      # start with a platoon so it's busy at 0:00
-                                              # (was 140 — the bigger platoon spiked
-                                              # the fused junctions for ~10 min before
-                                              # the corridor warmed up)
+        _burst_queue.append(("ALL", 60))      # start with a platoon so it's busy at 0:00
+                                              # (was 140 — a big opening platoon spikes
+                                              # the corridor for ~10 min before it warms up)
         print("""
 ━━━ DEMO MODE · suggested 10-minute walkthrough ━━━━━━━━━━━━━━━━━━━━
  0:00  The map & corridor — adaptive signals, Tinkune → Tripureshwor,
@@ -1387,9 +1398,10 @@ def main():
     print("Cleaning up stale SUMO processes...")
     _cleanup_stale_sumo()
 
-    print("Parsing road network (~30-90 s on first run)...")
+    _use_corridor_net = DEMO_NET_FILE != NET_FILE
+    print(f"Parsing road network ({'corridor net' if _use_corridor_net else '~30-90 s on first run'})...")
     import sumolib
-    net = sumolib.net.readNet(NET_FILE)
+    net = sumolib.net.readNet(DEMO_NET_FILE)
     global _net_ref
     _net_ref = net
 
@@ -1542,21 +1554,35 @@ def main():
 
     traci_port = args.traciport or _find_free_port()
     print(f"Starting SUMO on TraCI port {traci_port}...")
-    sumo_proc = subprocess.Popen([
-        "sumo", "-c", CONFIG_FILE,
-        "--net-file", NET_FILE,          # may be the TLS-augmented net
+    sumo_cmd = [
+        "sumo",
+        "--net-file", DEMO_NET_FILE,
         "--remote-port", str(traci_port),
+        "--begin", "0",
         "--no-step-log", "--no-warnings", "true",
         "--time-to-teleport", str(args.teleport),
         # a vehicle that can't find a gap to enter within this many seconds is
         # skipped by SUMO itself — keeps burst/inflow spam from piling up
         # invisibly at a congested corridor entrance.
         "--max-depart-delay", "45",
-        "--scale", str(max(0.01, args.traffic_scale)),
         "--waiting-time-memory", "1000",
         "--seed", "42",
         "--end", str(args.steps * DELTA_TIME + 200),
-    ])
+    ]
+    if _use_corridor_net:
+        # small corridor net: no base route file — all traffic is injected
+        # (opening platoon + --peak-vph ambient + UI sliders/bursts). Supply the
+        # vType defs (no .rou.xml to carry them) via an additional-file.
+        import tempfile
+        _vt_path = os.path.join(tempfile.gettempdir(), f"demo_vtypes_{os.getpid()}.add.xml")
+        with open(_vt_path, "w", encoding="utf-8") as _f:
+            _f.write(_DEMO_VTYPE_XML)
+        sumo_cmd += ["--additional-files", _vt_path]
+        print("  [net] corridor-only net — injection-only (no base route file)")
+    else:
+        sumo_cmd[1:1] = ["-c", CONFIG_FILE]        # pulls in kathmandu.rou.xml
+        sumo_cmd += ["--scale", str(max(0.01, args.traffic_scale))]
+    sumo_proc = subprocess.Popen(sumo_cmd)
     print(f"  demand scale {args.traffic_scale}  ·  teleport-after {args.teleport}s")
     for attempt in range(240):
         time.sleep(0.5)
@@ -1738,8 +1764,11 @@ def main():
                 q_now, w_now = loc["queue"], loc["wait"]
                 hist = _q_hist[key]
                 is_stall = False
-                if len(hist) >= 5 and q_now > 0 and w_now > 200:
-                    if hist[-5] > 0 and hist[-1] >= hist[-5] * 0.85:
+                # A real gridlock: a LONG queue (not a normal signalised queue)
+                # that isn't draining. The old q_now>0 / w_now>200 tripped on
+                # every junction holding a routine ~10-car queue.
+                if len(hist) >= 5 and q_now >= 15 and w_now > 300:
+                    if hist[-5] > 0 and hist[-1] >= hist[-5] * 0.9:
                         is_stall = True
                 loc["is_stall"] = is_stall
                 if is_stall:

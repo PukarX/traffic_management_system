@@ -31,7 +31,8 @@ diagnosis and what was changed, one section per commit.
 | `fix(demo): demand-aware stall recovery` (Bug 7) | `scripts/demo_web.py` — `--smart-recovery` (default on) |
 | `fix(demo): geometry-derived corridor phase` (Bug 8) | `scripts/demo_web.py` — `--corridor-align` (default on) |
 | `tune(demo): lower _auto_unclog trigger` | `scripts/demo_web.py` — `_BIGQ_ON` 30→20 so the safety net reaches the Thapathali queue band |
-| `fix(demo): --demo preset free-flows (FIX_PLAN P0-5)` | `scripts/demo_web.py` — `--demo` now `--peak-vph 3200` / `--traffic-scale 0.22` (was 5000 / 0.30, above corridor capacity) |
+| `fix(demo): --demo preset free-flows (FIX_PLAN P0-5)` | `scripts/demo_web.py` — `--demo` now `--peak-vph 2600` / `--traffic-scale 0.22` (was 5000 / 0.30, above corridor capacity) |
+| `fix(demo): rebuild the corridor as a small un-fused net` | new `data/kathmandu_corridor.net.xml` + `env/sumo_env.py` `DEMO_NET_FILE` + `scripts/demo_web.py` (injection-only) + `scripts/build_corridor.py` `--net` + regenerated `data/corridor.json` |
 | Bugs 4 & 6 | no code change — see **Deferred** |
 
 ## Verification method
@@ -519,10 +520,94 @@ Pure `python3 scripts/demo_web.py --demo` (no overrides), 678 action steps:
 It holds ~16 even at design demand with the right corridor phase. That signal is
 `cluster_…_#5more` — `netconvert` merged ~9 OSM nodes into one 8-phase TLS with
 cramped internal edges, so vehicles cannot physically clear the junction
-*interior* on green regardless of timing. Removing that residual needs a
-network rebuild (don't-join those nodes, or hand-fix the geometry) — a much
-larger change than this branch, and it would also mean regenerating
-`data/corridor.json`.
+*interior* on green regardless of timing. **This is what the corridor-net
+rebuild below fixes.**
+
+---
+
+## The corridor network rebuild (fixes the fused mega-junctions at the source)
+
+The full `data/kathmandu.net.xml` was built with `netconvert --osm-files
+kathmandu.osm --junctions.join true` (default `--junctions.join-dist 10`), which
+fused the co-located OSM signal nodes at New Baneshwor (→ 12 phases), Thapathali
+(→ 10) and Thapathali South (→ 8) into single mega-signals with unrealistically
+short internal edges. No signal-timing or demand change fully clears those,
+because the junction *interior* is too small to hold the vehicles crossing it.
+
+### What was done
+
+1. **Crop** `~/Projects/kathmandu-fyp-dataset/osm/kathmandu.osm.pbf` to the
+   corridor box (`osmium extract -b 85.298,27.670,85.362,27.710`).
+2. **Rebuild** with `netconvert --junctions.join-dist 3 --tls.join false
+   --tls.guess-signals true` (+ `--tls.set` for the OSM-unsignalised chowks
+   Tinkune / Ring Rd East P1 / Thapathali South P6). Output:
+   **`data/kathmandu_corridor.net.xml`** (25 MB, 4.5 k nodes, 31 TLS) — every
+   corridor chowk is now a **3–6-phase** signal, no mega-junctions.
+
+   | idx | junction | phases: 322-net → corridor-net |
+   |-----|----------|-------------------------------|
+   | 2 | New Baneshwor | **12 → 4** |
+   | 5 | Thapathali South | **8 → 6** |
+   | 6 | Thapathali | **10 → 4** |
+   | 0,1,3,4,7 | rest | 3–6 (unchanged order of magnitude) |
+
+3. **Wire, demo-only:** `env/sumo_env.py` exposes `DEMO_NET_FILE`
+   (`= _NET_CORRIDOR` when the file exists, else `NET_FILE`). `scripts/demo_web.py`
+   parses and launches SUMO with `DEMO_NET_FILE`; on the corridor net it runs
+   **injection-only** — no `-c kathmandu.sumocfg`, no base route file — and
+   supplies the 5 vType defs via an `--additional-files` tmp file. The RL/eval
+   path (`NET_FILE`, `LEGACY_CORRIDOR_TLS`, `kathmandu.rou.xml`, the trained
+   checkpoint) is **completely untouched**.
+4. **`scripts/build_corridor.py`** gains `--net`; `data/corridor.json` was
+   regenerated against the corridor net (all 8 junctions, 3–6 phases,
+   `merged: []`). `data/*` is git-ignored, so this is a local artifact — nothing
+   committed changes shape.
+5. Stall detector loosened (`q_now >= 15 and w_now > 300`, was `q_now > 0 and
+   w_now > 200`) so a routine ~10-car signalised queue no longer shows a
+   "gridlock" tag; `--demo` `--peak-vph` 3200 → 2600, opening platoon 80 → 60.
+
+### Verification
+
+Pure `python3 scripts/demo_web.py --demo` on the corridor net, 599 action steps
+(~50 sim-min), no overrides:
+
+- **0 crashes**, **0 injection errors** (vType additional-file works), **2456
+  vehicles** driven through the corridor.
+- **No junction ever permanently stalls** — every `is_stall` false at the final
+  frame; the `[corridor-phase]` geometry log shows 3–6 phases per junction.
+- Corridor-wide `max_queue` 7 at the final frame; per-junction queues 0–5 except
+  Maitighar North (idx 4) at 11 while serving a cross phase.
+- Steady-state halted oscillates ~25–46 with the corridor visibly busy — signals
+  managing queues, never locking. Before (322-net, `--peak-vph 5000`): 3+
+  junctions **permanently** stalled at 20–34, the full-segment red jam in the
+  report screenshot.
+
+Fallback: `data/kathmandu_corridor.net.xml` is git-ignored, so on a fresh
+checkout `DEMO_NET_FILE` falls back to the 322 MB `NET_FILE` and the demo still
+runs (with the retuned demand, and the fused-junction residual). Rebuild the net
+with the recipe below to get the un-fused corridor.
+
+### To reproduce the net
+
+```
+osmium extract -b 85.298,27.670,85.362,27.710 \
+  ~/Projects/kathmandu-fyp-dataset/osm/kathmandu.osm.pbf -o /tmp/corr.osm.pbf --overwrite
+osmium cat /tmp/corr.osm.pbf -o /tmp/corr.osm.xml --overwrite
+netconvert --osm-files /tmp/corr.osm.xml --output-file data/kathmandu_corridor.net.xml \
+  --proj.utm --geometry.remove --roundabouts.guess --ramps.guess \
+  --junctions.join true --junctions.join-dist 3 --tls.guess-signals true --tls.join false \
+  --tls.default-type static --osm.turn-lanes true --keep-edges.by-vclass passenger \
+  --remove-edges.by-vclass tram,rail,rail_urban,rail_electric,ship,cable_car \
+  --no-turnarounds true \
+  --tls.set '6084381043,cluster_2038006737_5645760469,cluster_13459728246_13459728254_13459728267_13459728268_#1more'
+python scripts/build_corridor.py --net data/kathmandu_corridor.net.xml --max-dist 400
+```
+
+The `--tls.set` node ids were found by nearest-junction search to the Tinkune /
+P1 / P6 target coordinates in the rebuilt net; if the OSM data changes they must
+be re-derived.
+
+---
 
 ## Deferred — no code change on this branch
 

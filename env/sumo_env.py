@@ -29,6 +29,13 @@ NET_FILE = _NET_TLS if os.path.exists(_NET_TLS) else _NET_PLAIN
 ROUTE_FILE = os.path.join(_DATA, "kathmandu.rou.xml")
 CONFIG_FILE = os.path.join(_DATA, "kathmandu.sumocfg")
 
+# Small corridor-only network (Tinkune -> Tripureshwor), rebuilt from OSM with
+# --junctions.join-dist 3 / --tls.join false so the chowks are NOT fused into
+# 8-12-phase mega-junctions the way the full city net does. Used ONLY by the
+# live demo (scripts/demo_web.py); the RL/eval path keeps NET_FILE untouched.
+_NET_CORRIDOR = os.path.join(_DATA, "kathmandu_corridor.net.xml")
+DEMO_NET_FILE = _NET_CORRIDOR if os.path.exists(_NET_CORRIDOR) else NET_FILE
+
 # Legacy set (scattered across the city; NOT road-connected -> no spatial
 # message passing). Kept for back-compat / ablation only.
 CITY_TLS = [
