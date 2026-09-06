@@ -6,6 +6,14 @@ spatiotemporal feature extraction, and Stable Baselines3 PPO as the RL algorithm
 
 **FYP — APU — Pukar Chalise NP069807**
 
+> **Two controllers live in this repo.**
+> **Training / evaluation** (the research contribution) — a **TGNN + PPO** policy on the
+> legacy 12-signal `LEGACY_CORRIDOR_TLS` corridor. All sections below describe this.
+> **Live web demo** (`scripts/demo_web.py` + `frontend-3d/`) — a **queue-actuated
+> controller** on a focused 5-signal **Tinkune → Baneshwor → Maitighar → Thapathali →
+> Tripureshwor** corridor with an interactive per-junction traffic-inflow slider. See
+> [Live web demo](#live-web-dashboard-the-main-demo).
+
 ---
 
 ## Overview
@@ -39,7 +47,12 @@ lane-level traffic state and the spatial road topology between signals, producin
 
 ---
 
-## Controlled Intersections — Corridor Set (12 signals)
+## Controlled Intersections — RL Corridor Set (`LEGACY_CORRIDOR_TLS`, 12 signals)
+
+> These 12 are what the TGNN + PPO checkpoints were trained on. The **live demo**
+> uses a different, geographically-verified 5-signal set — see `data/corridor.json`
+> (built by `scripts/build_corridor.py`).
+
 
 | # | SUMO ID | Area |
 |---|---|---|
@@ -119,29 +132,83 @@ and the environment resets without errors. Fix any FAIL items before presenting.
 
 ### Live web dashboard (the main demo)
 
+The demo runs a **queue-actuated controller** (longest queue gets green; green holds
+while its queue is non-empty, bounded by min/max-green and a starvation guard) on the
+5-signal **Tinkune → Baneshwor → Maitighar → Thapathali → Tripureshwor** corridor.
+No trained model is involved.
+
 ```bash
 source venv/bin/activate
-python3 scripts/demo_web.py
-# Opens http://localhost:8888 automatically
 
-# With a specific model:
-python3 scripts/demo_web.py \
-  --model results/defense/models_tgnn/ppo_kathmandu_parallel_final.zip \
-  --tls-set corridor
+# one-time: add signals at Tinkune & New Baneshwor chowks (OSM leaves them
+# unsignalised) -> data/kathmandu_tls.net.xml, then resolve the 5 corridor signals
+python3 scripts/patch_net_tls.py             # ~3-5 min; needs the net unzipped
+python3 scripts/build_corridor.py            # writes data/corridor.json
 
-# Longer run for presentation:
-python3 scripts/demo_web.py --steps 1200
+# start the backend (SUMO + controller + HTTP API on :8888)
+python3 scripts/demo_web.py --demo           # ★ live-defence preset (see below)
+python3 scripts/demo_web.py                  # plain run, calmer defaults
+python3 scripts/demo_web.py --speed 8        # slower / more watchable (default 15x real time)
+python3 scripts/demo_web.py --speed 0        # run as fast as possible (finishes in seconds)
+
+# --demo = --speed 7 --traffic-scale 0.30 --peak-vph 5000 + a starting platoon,
+# so the corridor is full within a few seconds and stays busy-but-flowing for
+# the whole session. On start it prints a suggested 10-minute walkthrough
+# (map → Control tab → raise demand → fixed-time vs adaptive → bursts →
+# auto-recovery → Metrics → About).
+python3 scripts/demo_web.py --peak-vph 3000  # calmer sustained demand
+python3 scripts/demo_web.py --peak-vph 0     # no peak flow — sliders/bursts only
+
+# The run is **paced** — by default the simulation advances 15x faster than real
+# time, so a full run takes roughly an hour of wall-clock (without pacing the
+# whole thing blasts past in ~90 s and the server exits). When the steps run out
+# the dashboard stays live on the final frame (shows "COMPLETE") — Ctrl+C to stop.
+
+# The base route file dumps its ~9,600 vehicles in the first 10 min then goes
+# silent, so a **sustained peak-hour demand** (--peak-vph, default 3200 veh/h) is
+# fed through the 5 corridor entries. It self-throttles globally AND per junction
+# (an entry that's already queued gets little/nothing), and an auto-unclog frees
+# any single junction that stays jammed > ~2.5 min — so long runs stay smooth.
+# The real 9–11 am volume (~18k over 2 h ≈ 9,000/h) is well above corridor
+# capacity — raise the UI "Peak-hour demand" slider to watch it saturate; the
+# controller + auto-unclog keep it recovering.
+
+# the 3D digital-twin front-end (separate terminal)
+cd frontend-3d && npm install && npm run dev # http://localhost:5173
 ```
 
-> **NEVER pass `--deterministic`** during the presentation.  The deterministic
-> (greedy) rollout freezes every signal on one phase and produces a 7× worse
-> result than the fixed-time baseline.  The default stochastic rollout is correct.
+**HTTP API**
 
-**Dashboard tabs:**
-- **Overview** — live KPIs, simulation progress, system architecture diagram
-- **Live Metrics** — 4-panel sparkline charts, fleet breakdown
-- **Intersections** — per-signal queue / wait / speed table
-- **Model** — TGNN architecture, 5-policy evaluation results, MLP vs TGNN ablation
+| Endpoint | Purpose |
+|---|---|
+| `GET /scene` | road geometry + static markers (fetched once) |
+| `GET /data` | live sim state — vehicles, per-junction signal + queues, stats |
+| `GET /api/inflow?tls_id=<idx>&rate=<0..60>` | sustained injected vehicles/min at a junction |
+| `GET /api/burst?tls_id=<idx>&count=<n>` | inject `n` vehicles **now** at one junction; `tls_id=ALL` spreads them across every corridor entry (a "platoon") |
+| `GET /api/clear` | unclog — drop pending insertions + remove every vehicle standing still > 90 s |
+| `GET /api/peak?vph=<0..20000>` | set the sustained peak-hour demand fed through the corridor (0 = off) |
+| `GET /api/override?tls_id=ALL&state=manual\|ai` | freeze to / resume from SUMO fixed-time |
+
+`GET /data` now also carries, per junction, `crossed` (cumulative vehicles that have
+cleared the junction — real pass-throughs, not a re-count) and `served_rate`
+(veh/min over the last ~2 min); `stats.crossed_total` is the corridor sum.
+
+**Built-in 2D dashboard** (`http://localhost:8888`, served by `demo_web.py`) — dark Leaflet map + a
+three-tab control panel:
+- **Control** — corridor-wide **Release 50 / 100** platoon buttons, **Reset inflow** / **Clear jam**
+  (unclog stuck vehicles + pending insertions), an **adaptive ⇄ fixed-time** toggle (`/api/override`),
+  a live "N added vehicles · M waiting to enter" line, and one card per junction: live signal
+  (GREEN / CHANGING / RED) + countdown, which approach is being served, Queue / Wait / **Passed** /
+  **Rate**, an **inflow slider**, and one-off **+10 / +25 / +50** burst buttons
+- **Metrics** — corridor summary (Passed / Stopped / Max Queue / Arrived / Departed / Signals),
+  waiting-time & vehicles-on-road trend charts, and live fleet composition
+- **About** — how the controller works + system architecture
+- the Leaflet map recolours each junction marker by its current signal and rings it when it stalls
+
+**Front-end panels** (`frontend-3d/`)
+- **3D scene** — the corridor with a 3-lamp signal head per junction (lit lamp = current corridor phase) and live vehicles coloured by speed
+- **Corridor Signals** — per junction: lamp state + countdown, queue/wait, the controller's live decision reason, per-approach queue chips, a queue sparkline, and an **INFLOW slider** to add traffic
+- **KPIs** — vehicles, average delay, halted, mean speed, arrivals, injected count
 
 ### Streamlit analytics dashboard
 
@@ -206,19 +273,24 @@ python3 scripts/demo_defense.py --steps 300
 ├── graph/
 │   └── road_graph.py            # Static road graph builder + loader
 ├── scripts/
-│   ├── demo_web.py              # Live web dashboard (main presentation entry point)
-│   ├── dashboard.html           # Frontend HTML/JS/CSS served by demo_web.py
+│   ├── demo_web.py              # Live demo backend — SUMO + queue-actuated controller + HTTP API
+│   ├── patch_net_tls.py        # netconvert --tls.set: add signals at Tinkune / New Baneshwor
+│   ├── build_corridor.py       # Resolves the 5 demo signals from the net -> data/corridor.json
+│   ├── dashboard.html           # Built-in 2D view served by demo_web.py at /
 │   ├── defense_checklist.py     # Pre-defense self-test
 │   ├── train_parallel.py        # Correct training harness (SubprocVecEnv + model.learn)
 │   ├── evaluate.py              # 5-policy multi-seed evaluation
-│   ├── build_graph.py           # One-shot road graph builder
+│   ├── build_graph.py           # One-shot road graph builder (uses LEGACY_CORRIDOR_TLS)
 │   ├── demo_defense.py          # MLP vs TGNN comparison figures
 │   └── eval_curve.py            # Learning curve across checkpoints
+├── frontend-3d/                 # Vite + react-three-fiber 3D digital twin (the live demo UI)
 ├── dashboard/
 │   └── visualise.py             # Streamlit analytics dashboard
 ├── data/
 │   ├── kathmandu.net.xml        # SUMO road network (307 MB)
+│   ├── kathmandu_tls.net.xml    # + signals at Tinkune / New Baneshwor (patch_net_tls.py; auto-preferred)
 │   ├── kathmandu.rou.xml        # Vehicle routes
+│   ├── corridor.json            # Demo corridor: 5 signals + green phases + inject routes
 │   └── kathmandu.sumocfg        # SUMO config
 ├── results/
 │   ├── road_graph.json          # Prebuilt corridor graph (48 nodes, 66+ edges)

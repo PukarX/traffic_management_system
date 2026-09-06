@@ -52,7 +52,7 @@ with col2:
         "Fixed-timer green time": ["44.5%", "47.2%"],
         "Longest gap between greens": ["< 3 min", "12.8 min (AI) vs 1.6 min (fixed)"],
         "Outcome":                ["Normal flow", "Permanent blockage from 28:25"],
-    }), use_container_width=True, hide_index=True)
+    }), width="stretch", hide_index=True)
 
 st.divider()
 
@@ -82,7 +82,7 @@ with col2:
         "Green windows":      ["0",          "180 windows (~20s each)"],
         "Total green time":   ["0 seconds",  "3,300 seconds"],
         "Outcome":            ["Permanent blockage", "All vehicles cleared"],
-    }), use_container_width=True, hide_index=True)
+    }), width="stretch", hide_index=True)
 
 st.divider()
 
@@ -134,7 +134,7 @@ horizon_df = pd.DataFrame({
     "Winner":                         ["✅ AI",                          "❌ Fixed Timer"],
     "Why":                            ["AI trained for this horizon",    "Starvation failures accumulate"],
 })
-st.dataframe(horizon_df, use_container_width=True, hide_index=True)
+st.dataframe(horizon_df, width="stretch", hide_index=True)
 
 st.markdown("""
 <div class="warn-box">

@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from env.sumo_env import (
-    KathmanduTrafficEnv, CORRIDOR_TLS, DELTA_TIME, HISTORY_STEPS,
+    KathmanduTrafficEnv, LEGACY_CORRIDOR_TLS as CORRIDOR_TLS, DELTA_TIME, HISTORY_STEPS,
     FEATS_PER_NODE, _QUEUE_MAX, _WAIT_MAX, _SPEED_MAX, _ELAPSED_MAX,
     _LANE_SUB_VARS, N_PHASES,
 )

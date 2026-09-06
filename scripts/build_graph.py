@@ -19,7 +19,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from env.sumo_env import CORRIDOR_TLS, NET_FILE  # noqa: E402
+from env.sumo_env import LEGACY_CORRIDOR_TLS as CORRIDOR_TLS, NET_FILE  # noqa: E402
 from graph.road_graph import (build_graph, load_graph, save_graph)  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

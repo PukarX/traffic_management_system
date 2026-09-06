@@ -23,13 +23,13 @@ with st.sidebar:
     st.markdown("""
 <div style="text-align:center;padding:12px 0 8px">
   <div style="font-size:32px">🚦</div>
-  <div style="font-size:15px;font-weight:800;color:#f8fafc">Kathmandu Smart Traffic</div>
+  <div style="font-size:15px;font-weight:800;color:#0f172a">Kathmandu Smart Traffic</div>
   <div style="font-size:11px;color:#94a3b8;margin-top:2px;letter-spacing:0.05em;text-transform:uppercase">AI Signal Control · APU FYP</div>
 </div>
 """, unsafe_allow_html=True)
     st.divider()
     st.markdown("""
-<div style="font-size:12px;color:#cbd5e1;line-height:1.8">
+<div style="font-size:12px;color:#475569;line-height:1.8">
 <b>Student:</b> Pukar Chalise<br>
 <b>ID:</b> NP069807<br>
 <b>Supervisor:</b> Mr Rajeev Poudel<br>

@@ -44,7 +44,7 @@ fig_w.add_annotation(x=labels[bi], y=min(waits)+25,
 chart_layout(fig_w, "⏱ Average Waiting Time (seconds) — lower is better",
              height=340, xlabel="Method", ylabel="Avg Wait (s)")
 fig_w.update_layout(showlegend=False)
-col1.plotly_chart(fig_w, use_container_width=True)
+col1.plotly_chart(fig_w, width="stretch")
 col1.caption("How many seconds on average does a vehicle wait at a red light?")
 
 # Throughput
@@ -63,7 +63,7 @@ fig_t.add_annotation(x=labels[bi2], y=max(thrus)+25,
 chart_layout(fig_t, "🚗 Vehicles That Completed Their Journey — higher is better",
              height=340, xlabel="Method", ylabel="Vehicles Served")
 fig_t.update_layout(showlegend=False)
-col2.plotly_chart(fig_t, use_container_width=True)
+col2.plotly_chart(fig_t, width="stretch")
 col2.caption("How many vehicles successfully reached their destination per episode?")
 
 st.divider()
@@ -84,7 +84,7 @@ fig_s.add_hline(y=14.0, line_dash="dash", line_color="#94a3b8",
 chart_layout(fig_s, "🏎️ Average Traffic Speed — higher is better",
              height=320, xlabel="Method", ylabel="Speed (m/s)")
 fig_s.update_layout(showlegend=False)
-col3.plotly_chart(fig_s, use_container_width=True)
+col3.plotly_chart(fig_s, width="stretch")
 col3.caption("14 m/s = 50 km/h. Higher speed = traffic flowing freely.")
 
 # Queue length
@@ -99,7 +99,7 @@ fig_q = go.Figure(go.Bar(
 chart_layout(fig_q, "🛑 Average Queue Length — lower is better",
              height=320, xlabel="Method", ylabel="Stopped Vehicles / Lane")
 fig_q.update_layout(showlegend=False)
-col4.plotly_chart(fig_q, use_container_width=True)
+col4.plotly_chart(fig_q, width="stretch")
 col4.caption("Fewer stopped vehicles = less road space wasted.")
 
 st.divider()
@@ -124,7 +124,7 @@ for p in present:
         "Queue Length":       f"{d['avg_queue_length']['mean']:.3f}",
         "Speed (m/s)":        f"{d['avg_speed_mps']['mean']:.2f}",
     })
-st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
 # ── Expandable explainers ─────────────────────────────────────────────────────
 with st.expander("🔢 Was the AI improvement statistically significant?"):

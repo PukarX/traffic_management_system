@@ -53,106 +53,198 @@ POLICY_COLORS = {
 
 # ── Page setup ────────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Kathmandu Smart Traffic Dashboard",
+    page_title="Kathmandu Smart Traffic",
     page_icon="🚦",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# ── Clean light-friendly CSS ──────────────────────────────────────────────────
+# ── Design tokens (kept in sync with the CSS below) ───────────────────────────
+INK      = "#0f172a"   # primary text
+INK_SOFT = "#475569"   # secondary text
+MUTED    = "#64748b"   # captions / labels
+LINE     = "#e5e7eb"   # borders / gridlines
+SURFACE  = "#ffffff"
+CANVAS   = "#f6f7f9"
+BRAND    = "#16a34a"   # project green
+BRAND_LT = "#22c55e"
+BLUE     = "#2563eb"
+AMBER    = "#f59e0b"
+RED      = "#ef4444"
+VIOLET   = "#7c3aed"
+
+# ── Global look & feel ───────────────────────────────────────────────────────
 st.markdown("""
 <style>
-/* Cards */
-div[data-testid="metric-container"] {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 14px 18px;
+/* ---------- base ---------- */
+.stApp, [data-testid="stAppViewContainer"] { background: #f6f7f9; }
+[data-testid="stHeader"] { background: transparent; }
+.block-container { padding-top: 2.2rem; padding-bottom: 3.5rem; max-width: 1200px; }
+html, body, [class*="css"], .stMarkdown, input, textarea, button, select {
+    font-family: 'Inter', -apple-system, 'Segoe UI', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
 }
-div[data-testid="metric-container"] label {
-    font-size: 12px !important;
-    color: #64748b !important;
-    font-weight: 600 !important;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-div[data-testid="metric-container"] div[data-testid="stMetricValue"] {
-    font-size: 28px !important;
-    font-weight: 800 !important;
-    color: #0f172a !important;
-}
-div[data-testid="stMetricDelta"] { font-size: 13px !important; font-weight: 600; }
-/* Section headers */
-h2 { border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; }
-/* Info boxes */
-.plain-box {
-    background: #f0fdf4;
-    border-left: 4px solid #22c55e;
-    padding: 10px 16px;
-    border-radius: 6px;
-    margin: 8px 0 16px 0;
-    font-size: 14px;
-    color: #14532d;
-}
-.warn-box {
-    background: #fff7ed;
-    border-left: 4px solid #f59e0b;
-    padding: 10px 16px;
-    border-radius: 6px;
-    margin: 8px 0 16px 0;
-    font-size: 14px;
-    color: #78350f;
-}
-.info-box {
-    background: #eff6ff;
-    border-left: 4px solid #3b82f6;
-    padding: 10px 16px;
-    border-radius: 6px;
-    margin: 8px 0 16px 0;
-    font-size: 14px;
-    color: #1e3a5f;
-}
-.policy-card {
-    background: white;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 12px 14px;
-    margin-bottom: 8px;
-}
+
+/* ---------- typography ---------- */
+h1 { font-size: 30px !important; font-weight: 800 !important; letter-spacing: -0.022em;
+     color: #0f172a !important; margin: 0 0 .35rem !important; line-height: 1.2; }
+h2 { font-size: 21px !important; font-weight: 750 !important; color: #0f172a !important;
+     letter-spacing: -0.01em; margin: 2rem 0 .4rem !important;
+     padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; }
+h3 { font-size: 15.5px !important; font-weight: 700 !important; color: #1e293b !important;
+     margin: 1.3rem 0 .3rem !important; }
+p, li { color: #334155; font-size: 14.7px; line-height: 1.68; }
+.stMarkdown a { color: #2563eb; text-decoration: none; }
+.stMarkdown a:hover { text-decoration: underline; }
+code { background: #eef1f4; color: #0f172a; padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
+
+/* ---------- reusable bits ---------- */
+.kicker { display:inline-block; font-size:10.5px; font-weight:800; letter-spacing:.14em;
+    text-transform:uppercase; color:#15803d; background:#dcfce7; border:1px solid #bbf7d0;
+    padding:4px 11px; border-radius:999px; margin-bottom:12px; }
+.lead { font-size:16.5px; color:#475569; line-height:1.62; margin:.15rem 0 1.2rem; max-width: 62ch; }
+.pill { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:650;
+    color:#92400e; background:#fef3c7; border:1px solid #fde68a; padding:4px 11px; border-radius:999px; }
+.hero { border-radius:18px; padding:26px 30px; margin:6px 0 20px; color:#fff;
+    background:linear-gradient(135deg,#15803d 0%,#16a34a 55%,#0d9488 100%);
+    box-shadow:0 18px 40px -18px rgba(21,128,61,.55); }
+.hero .eyebrow { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; opacity:.85; }
+.hero .big { font-size:40px; font-weight:900; letter-spacing:-1px; margin:6px 0 4px; line-height:1.08; }
+.hero .sub { font-size:15px; opacity:.96; line-height:1.65; }
+.hero .fine { font-size:11.5px; opacity:.72; margin-top:12px; }
+
+/* ---------- sidebar ---------- */
+[data-testid="stSidebar"] { background:#ffffff; border-right:1px solid #e5e7eb; }
+[data-testid="stSidebar"] .block-container { padding-top:1.3rem; }
+[data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { border:0; }
+[data-testid="stSidebar"] [role="radiogroup"] { gap:2px; }
+[data-testid="stSidebar"] [role="radiogroup"] > label {
+    border:1px solid transparent; border-radius:10px; padding:7px 10px; margin:0; transition:.14s; }
+[data-testid="stSidebar"] [role="radiogroup"] > label:hover { background:#f1f5f9; }
+[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) {
+    background:#f0fdf4; border-color:#bbf7d0; }
+[data-testid="stSidebar"] [role="radiogroup"] > label p { font-weight:700; color:#0f172a; font-size:13.5px; }
+[data-testid="stSidebar"] [role="radiogroup"] [data-testid="stCaptionContainer"] p {
+    font-weight:500; color:#94a3b8; font-size:11px; margin-top:1px; }
+[data-testid="stSidebar"] [data-testid="stImage"] img { border:0; }
+
+/* ---------- metric cards ---------- */
+[data-testid="stMetric"], div[data-testid="metric-container"] {
+    background:#ffffff; border:1px solid #e5e7eb; border-radius:14px; padding:15px 17px;
+    box-shadow:0 1px 2px rgba(16,24,40,.04); transition:box-shadow .18s, transform .18s, border-color .18s; }
+[data-testid="stMetric"]:hover, div[data-testid="metric-container"]:hover {
+    box-shadow:0 10px 26px -12px rgba(16,24,40,.22); transform:translateY(-1px); border-color:#d1d5db; }
+[data-testid="stMetricLabel"] p, div[data-testid="metric-container"] label {
+    font-size:11px !important; font-weight:700 !important; letter-spacing:.06em;
+    text-transform:uppercase; color:#64748b !important; }
+[data-testid="stMetricValue"], div[data-testid="metric-container"] div[data-testid="stMetricValue"] {
+    font-size:27px !important; font-weight:800 !important; color:#0f172a !important; line-height:1.15; }
+[data-testid="stMetricDelta"] { font-size:12px !important; font-weight:650 !important; }
+[data-testid="stMetricDelta"] svg { display:none; }
+
+/* ---------- callouts (class names preserved from the old file) ---------- */
+.plain-box, .info-box, .warn-box {
+    border-radius:12px; padding:14px 18px; margin:10px 0 18px;
+    font-size:14px; line-height:1.62; border:1px solid transparent; }
+.plain-box { background:#f0fdf4; border-color:#bbf7d0; border-left:4px solid #22c55e; color:#14532d; }
+.info-box  { background:#eff6ff; border-color:#bfdbfe; border-left:4px solid #3b82f6; color:#1e3a8a; }
+.warn-box  { background:#fffbeb; border-color:#fde68a; border-left:4px solid #f59e0b; color:#78350f; }
+.plain-box b, .info-box b, .warn-box b { color:inherit; }
+.plain-box ul, .info-box ul, .warn-box ul { margin:6px 0 0 18px; }
+.plain-box li, .info-box li, .warn-box li { color:inherit; font-size:13.6px; }
+
+/* ---------- policy cards ---------- */
+.policy-card { background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:13px 16px;
+    margin-bottom:10px; box-shadow:0 1px 2px rgba(16,24,40,.04); transition:.15s; }
+.policy-card:hover { border-color:#cbd5e1; box-shadow:0 8px 20px -12px rgba(16,24,40,.2); }
+
+/* ---------- containers, tables, expanders, tabs, images ---------- */
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius:16px; }
+[data-testid="stDataFrame"] { border:1px solid #e5e7eb; border-radius:12px; overflow:hidden; }
+[data-testid="stExpander"] { border:1px solid #e5e7eb !important; border-radius:12px !important;
+    background:#fff; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+[data-testid="stExpander"] summary { font-weight:650; font-size:14px; color:#1e293b; }
+[data-testid="stExpander"] summary:hover { color:#16a34a; }
+.stTabs [role="tab"] { font-weight:650; color:#64748b; }
+.stTabs [role="tab"][aria-selected="true"] { color:#16a34a; }
+.stTabs [data-baseweb="tab-highlight"] { background:#16a34a; }
+[data-testid="stImage"] img { border-radius:12px; border:1px solid #e5e7eb; background:#fff; }
+hr { border-color:#e5e7eb; margin:1.4rem 0; }
+[data-testid="stIFrame"] { border-radius:14px; overflow:hidden; border:1px solid #e5e7eb; box-shadow:0 1px 3px rgba(16,24,40,.06); }
 </style>
 """, unsafe_allow_html=True)
 
-# ── Sidebar navigation ────────────────────────────────────────────────────────
+
+# ── Small presentational helpers ─────────────────────────────────────────────
+def kicker(text: str):
+    st.markdown(f'<span class="kicker">{text}</span>', unsafe_allow_html=True)
+
+
+def lead(text: str):
+    st.markdown(f'<div class="lead">{text}</div>', unsafe_allow_html=True)
+
+
+def sim_pill():
+    st.markdown(
+        '<span class="pill">🧪 Simulation only — real Kathmandu road map, '
+        'computer-generated traffic</span>', unsafe_allow_html=True)
+
+
+def callout(kind: str, html: str):
+    cls = {"tip": "plain-box", "info": "info-box", "warn": "warn-box"}.get(kind, "info-box")
+    st.markdown(f'<div class="{cls}">{html}</div>', unsafe_allow_html=True)
+
+
+def read_guide(text: str):
+    st.markdown(
+        f'<div style="font-size:12.5px;color:#94a3b8;margin:-4px 0 12px">👀 {text}</div>',
+        unsafe_allow_html=True)
+
+# ── Navigation model ─────────────────────────────────────────────────────────
+# (label, one-line description shown under it). The label strings are also the
+# routing keys further down — keep them in sync.
+NAV = [
+    ("🏁 The Result",        "The headline finding, in plain words"),
+    ("🟢 Live Demo",          "Watch the signals adapt in real time"),
+    ("📊 Compare Approaches",  "AI vs four other ways to run the lights"),
+    ("📈 How the AI Learned",  "Training progress from start to finish"),
+    ("🧠 The Graph Brain",     "Does the road-map-aware network help?"),
+    ("⚙️ How It Works",        "The whole system, explained simply"),
+    ("⚖️ Honest Limitations",  "What breaks, and why — no hiding it"),
+    ("🖼️ Figures & Downloads", "Every generated chart and diagram"),
+]
+
 with st.sidebar:
-    st.image("https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/"
-             "APU_Logo_2018.png/200px-APU_Logo_2018.png",
-             width=120, caption="")
-    st.markdown("## 🚦 Navigation")
-    page = st.radio("Go to section:", [
-        "🔴 Live Simulation",
-        "🏠 Home & Key Results",
-        "📊 Policy Comparison",
-        "📈 AI Training Progress",
-        "🔬 TGNN vs MLP Comparison",
-        "⚠️ Failure Analysis",
-        "🗺️ System Overview",
-        "📁 All Figures",
-    ], label_visibility="collapsed")
+    st.markdown(
+        '<div style="display:flex;align-items:center;gap:10px;margin:2px 0 14px">'
+        '<div style="font-size:26px;line-height:1">🚦</div>'
+        '<div><div style="font-size:15px;font-weight:800;color:#0f172a;letter-spacing:-.01em">'
+        'Kathmandu Smart Traffic</div>'
+        '<div style="font-size:10.5px;font-weight:700;letter-spacing:.12em;'
+        'text-transform:uppercase;color:#94a3b8">AI Signal Control · APU FYP</div></div></div>',
+        unsafe_allow_html=True)
+
+    page = st.radio(
+        "Sections",
+        [label for label, _ in NAV],
+        captions=[desc for _, desc in NAV],
+        label_visibility="collapsed",
+    )
 
     st.markdown("---")
-    st.markdown("""
-**About this project**
-
-This AI system learns to control
-12 traffic signals in Kathmandu
-to reduce waiting time and
-move more vehicles through.
-
-**Student:** Pukar Chalise  
-**ID:** NP069807  
-**Supervisor:** Mr Rajeev Poudel  
-**APU · 2026**
-""")
+    st.markdown(
+        '<div style="font-size:12px;color:#475569;line-height:1.85">'
+        '<b>Student</b> &nbsp;Pukar Chalise<br>'
+        '<b>ID</b> &nbsp;NP069807<br>'
+        '<b>Supervisor</b> &nbsp;Mr Rajeev Poudel<br>'
+        '<b>Institution</b> &nbsp;APU · 2026</div>',
+        unsafe_allow_html=True)
+    st.markdown(
+        '<div style="margin-top:14px;font-size:11px;color:#94a3b8;line-height:1.6">'
+        'An AI that learns to control traffic signals in a simulation of Kathmandu, '
+        'to cut waiting time and move more vehicles through. '
+        'New here? Start with <b>The Result</b>.</div>',
+        unsafe_allow_html=True)
 
 # ── Data loaders ──────────────────────────────────────────────────────────────
 @st.cache_data(ttl=60)
@@ -186,39 +278,88 @@ def load_graph():
     return json.load(open(p)) if os.path.exists(p) else None
 
 def chart_layout(fig, title="", height=340, xlabel="", ylabel=""):
+    """Consistent light chart styling used everywhere on the dashboard."""
     fig.update_layout(
-        title=dict(text=title, font=dict(size=14, color="#0f172a"), x=0),
-        paper_bgcolor="white", plot_bgcolor="#f8fafc",
-        font=dict(color="#374151", size=11),
+        title=dict(text=title, font=dict(size=14, color=INK, family="Inter, sans-serif"),
+                   x=0, xref="paper", pad=dict(b=8)),
+        paper_bgcolor="white", plot_bgcolor="white",
+        font=dict(color=INK_SOFT, size=12, family="Inter, sans-serif"),
         height=height,
-        margin=dict(l=50, r=20, t=50, b=50),
-        xaxis=dict(title=xlabel, gridcolor="#e2e8f0", zerolinecolor="#e2e8f0"),
-        yaxis=dict(title=ylabel, gridcolor="#e2e8f0", zerolinecolor="#e2e8f0"),
-        legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(size=10)),
+        margin=dict(l=56, r=22, t=48 if title else 16, b=46),
+        xaxis=dict(title=xlabel, gridcolor="#eef1f4", linecolor=LINE, zeroline=False,
+                   ticks="outside", tickcolor=LINE, ticklen=4),
+        yaxis=dict(title=ylabel, gridcolor="#eef1f4", linecolor=LINE, zeroline=False),
+        legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(size=11),
+                    orientation="h", yanchor="bottom", y=1.02, x=0),
+        bargap=0.42,
+        hoverlabel=dict(bgcolor="white", bordercolor=LINE, font_size=12,
+                        font_family="Inter, sans-serif"),
+        colorway=[BRAND_LT, BLUE, AMBER, RED, VIOLET],
     )
     return fig
 
 # ─────────────────────────────────────────────────────────────────────────────
-# PAGE 0 — LIVE SIMULATION
+# PAGE — LIVE DEMO
 # ─────────────────────────────────────────────────────────────────────────────
-if page == "🔴 Live Simulation":
-    st.title("🔴 Live AI Traffic Control Simulation")
-    st.markdown("This embeds the real-time SUMO traffic simulation running under AI control.")
-    
-    # Embed the live simulation dashboard
-    components.iframe("http://localhost:8888", height=900, scrolling=True)
+if page == "🟢 Live Demo":
+    kicker("Live demo")
+    st.title("Watch the traffic signals think")
+    lead("A real traffic simulation of the Tinkune → Tripureshwor corridor. Every few "
+         "seconds the controller looks at how many vehicles are queued on each approach "
+         "and gives the green light to whichever one needs it most.")
+
+    # Is the live backend up?
+    import urllib.request
+    up = False
+    try:
+        with urllib.request.urlopen("http://localhost:8888/data", timeout=0.7) as r:
+            up = r.status == 200
+    except Exception:
+        up = False
+
+    if up:
+        st.markdown(
+            '<div style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;'
+            'font-weight:700;color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0;'
+            'padding:5px 12px;border-radius:999px;margin-bottom:12px">'
+            '<span style="width:8px;height:8px;border-radius:50%;background:#22c55e;'
+            'box-shadow:0 0 0 3px #22c55e33"></span>Live backend connected</div>',
+            unsafe_allow_html=True)
+        components.iframe("http://localhost:8888", height=880, scrolling=True)
+        callout("info",
+                "<b>What you can do here:</b> open the <b>Signals &amp; Control</b> tab inside "
+                "the demo to pour traffic onto any junction — a steady inflow slider, instant "
+                "<b>+10 / +25 / +50</b> bursts, or a corridor-wide platoon release — and watch "
+                "each light react. Each junction card shows the current signal, a countdown to "
+                "the next change, and how many vehicles have passed through.")
+    else:
+        callout("warn",
+                "<b>The live demo isn't running yet.</b> Start it in a terminal, then reload "
+                "this page:<br><code>python3 scripts/demo_web.py</code><br>"
+                "It opens on <code>http://localhost:8888</code>. First start takes ~30–90 s "
+                "while the Kathmandu road network loads.")
+        st.image("https://placehold.co/1100x480/f1f5f9/94a3b8?text=Live+demo+will+appear+here",
+                 width="stretch")
+
+    st.divider()
+    callout("info",
+            "<b>Note:</b> this live demo uses a <b>queue-actuated</b> controller on a "
+            "5-signal corridor — a transparent rule you can watch decide. The "
+            "reinforcement-learning AI evaluated in the other sections is a separate, "
+            "trained policy over a wider 12-signal network.")
 
 # ─────────────────────────────────────────────────────────────────────────────
-# PAGE 1 — HOME & KEY RESULTS
+# PAGE — THE RESULT (home / key results)
 # ─────────────────────────────────────────────────────────────────────────────
-elif page == "🏠 Home & Key Results":
-    st.title("🚦 Kathmandu Smart Traffic Signal Control")
-    st.markdown(
-        "**What is this?** An AI system that learned to control 12 traffic signals "
-        "in Kathmandu's Ring Road corridor to reduce waiting time and improve traffic flow. "
-        "The AI was trained by reinforcement learning — similar to how AI learns to play chess, "
-        "except here it learns to manage traffic by trial and error in a simulation."
-    )
+elif page == "🏁 The Result":
+    kicker("The result")
+    st.title("An AI that cuts the time you spend waiting at red lights")
+    lead("This project trained a computer program to control 12 traffic signals in a "
+         "simulation of Kathmandu. It learned by trial and error — like learning a game — "
+         "until it could move traffic through with far less waiting than a traditional "
+         "fixed-timer plan.")
+    sim_pill()
+    st.write("")
 
     data = load_eval()
     if data:
@@ -237,28 +378,21 @@ elif page == "🏠 Home & Key Results":
         thru_imp  = (rl_thru - fx_thru) / fx_thru * 100
         queue_red = (fx_queue - rl_queue) / fx_queue * 100
 
-        # Headline banner — no reward numbers, only operational metrics
+        # Headline banner — operational metrics only, no reward numbers
         st.markdown(f"""
-<div style="background:linear-gradient(135deg,#16a34a,#15803d);
-            border-radius:14px;padding:24px 30px;margin:16px 0;color:white;">
-  <div style="font-size:15px;font-weight:600;opacity:0.85;margin-bottom:6px">
-    KEY RESULT — Simulation Evaluation (12 Kathmandu Intersections, 50-min episodes)
+<div class="hero">
+  <div class="eyebrow">Key result · 12 Kathmandu intersections · 50-minute test episodes</div>
+  <div class="big">{wait_red:.0f}% less time spent waiting</div>
+  <div class="sub">
+    🕐 Average wait per vehicle: <b>{fx_wait:.0f}s</b> with a fixed timer &rarr;
+    <b>{rl_wait:.0f}s</b> with the AI — about <b>{fx_wait - rl_wait:.0f} seconds saved</b> every trip<br/>
+    🚗 Vehicles that finished their journey: <b>{fx_thru:.0f}</b> &rarr; <b>{rl_thru:.0f}</b>
+    — <b>{rl_thru - fx_thru:.0f} more</b> per episode<br/>
+    📉 Queues <b>{queue_red:.0f}%</b> shorter &nbsp;·&nbsp;
+    🏎️ Traffic speed <b>{rl_speed:.1f} m/s</b> vs <b>{fx_speed:.1f} m/s</b>
   </div>
-  <div style="font-size:42px;font-weight:900;letter-spacing:-1px">
-    {wait_red:.1f}% less waiting time
-  </div>
-  <div style="font-size:17px;opacity:0.95;margin-top:8px;line-height:1.6">
-    🕐 Waiting time: <b>{fx_wait:.0f} s</b> (fixed timer) → <b>{rl_wait:.0f} s</b> (AI)
-    &nbsp;=&nbsp; <b>{fx_wait - rl_wait:.0f} seconds saved</b> per vehicle on average<br/>
-    🚗 Vehicles served: <b>{fx_thru:.0f}</b> (fixed timer) → <b>{rl_thru:.0f}</b> (AI)
-    &nbsp;=&nbsp; <b>{rl_thru - fx_thru:.0f} more vehicles</b> completed their journey<br/>
-    📉 Queue length reduced by <b>{queue_red:.1f}%</b> &nbsp;|&nbsp;
-    🏎️ Average speed: <b>{rl_speed:.1f} m/s</b> vs <b>{fx_speed:.1f} m/s</b>
-  </div>
-  <div style="font-size:12px;opacity:0.7;margin-top:10px">
-    ⚠️ Simulation only — road topology is real (OpenStreetMap Kathmandu),
-    but vehicle trips are synthetically generated, not measured real-world traffic data.
-  </div>
+  <div class="fine">Real Kathmandu road map (OpenStreetMap); vehicle trips are computer-generated,
+    not measured traffic counts.</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -344,16 +478,17 @@ all tested under the same simulated Kathmandu road network:
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE 2 — POLICY COMPARISON
 # ─────────────────────────────────────────────────────────────────────────────
-elif page == "📊 Policy Comparison":
-    st.title("📊 How Does the AI Compare to Other Approaches?")
-    st.markdown(
-        "Each bar shows how a different signal control method performed. "
-        "**Green = AI (smart mode)** is the system this project developed."
-    )
+elif page == "📊 Compare Approaches":
+    kicker("Compare approaches")
+    st.title("How does the AI compare to other ways of running the lights?")
+    lead("Five ways to control the same 12 signals, each tested under identical simulated "
+         "conditions. In every chart, the <b>green bar</b> is the AI this project built — "
+         "and in every chart, lower waiting and taller throughput is better.")
 
     data = load_eval()
     if not data:
-        st.warning("No evaluation.json found.")
+        callout("warn", "No <code>evaluation.json</code> found. Run "
+                        "<code>python scripts/evaluate.py</code> first.")
         st.stop()
 
     present = [p for p in POLICIES if p in data]
@@ -388,7 +523,7 @@ elif page == "📊 Policy Comparison":
                  xlabel="Signal Control Method",
                  ylabel="Average Wait per Vehicle (seconds)")
     fig.update_layout(showlegend=False)
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
     st.markdown("---")
 
@@ -419,7 +554,7 @@ elif page == "📊 Policy Comparison":
                  xlabel="Signal Control Method",
                  ylabel="Vehicles Completed Journey")
     fig2.update_layout(showlegend=False)
-    st.plotly_chart(fig2, use_container_width=True)
+    st.plotly_chart(fig2, width="stretch")
 
     st.markdown("---")
 
@@ -447,7 +582,7 @@ elif page == "📊 Policy Comparison":
     fig3.add_hline(y=14.0, line_dash="dash", line_color="#94a3b8",
                    annotation_text="Speed limit (14 m/s = 50 km/h)",
                    annotation_position="top right")
-    st.plotly_chart(fig3, use_container_width=True)
+    st.plotly_chart(fig3, width="stretch")
 
     st.markdown("### 🚙 Average Queue Length — Lower is better")
     st.markdown(
@@ -468,7 +603,7 @@ elif page == "📊 Policy Comparison":
                  xlabel="Signal Control Method",
                  ylabel="Avg Stopped Vehicles per Lane")
     fig4.update_layout(showlegend=False)
-    st.plotly_chart(fig4, use_container_width=True)
+    st.plotly_chart(fig4, width="stretch")
 
     st.markdown("---")
 
@@ -498,7 +633,7 @@ elif page == "📊 Policy Comparison":
             "Queue Length":        f"{d['avg_queue_length']['mean']:.3f}",
             "Avg Speed (m/s)":     f"{d['avg_speed_mps']['mean']:.2f}",
         })
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
     # ── Statistical confidence note ───────────────────────────────────────────
     with st.expander("🔢 Statistical confidence — did this happen by chance?"):
@@ -540,13 +675,12 @@ fixed first.
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE 3 — TRAINING PROGRESS
 # ─────────────────────────────────────────────────────────────────────────────
-elif page == "📈 AI Training Progress":
-    st.title("📈 How Did the AI Learn?")
-    st.markdown(
-        "The AI was trained by running 500,000 simulated traffic-light decisions — "
-        "similar to a student practicing by doing thousands of exercises. "
-        "This page shows how its performance changed as it practised more."
-    )
+elif page == "📈 How the AI Learned":
+    kicker("How the AI learned")
+    st.title("From clueless to competent, one practice run at a time")
+    lead("The AI practised on roughly 500,000 simulated traffic-light decisions — like a "
+         "student working through thousands of exercises. These charts show how its "
+         "performance changed as it practised more.")
 
     curve = load_curve()
     if curve:
@@ -586,7 +720,7 @@ elif page == "📈 AI Training Progress":
                      height=320, xlabel="Training Stage (decisions completed so far)",
                      ylabel="Vehicles That Completed Journey")
         fig.update_layout(showlegend=False)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
         st.markdown("---")
         st.markdown("### ⏱️ Estimated Total Corridor Delay at Each Stage")
@@ -614,7 +748,7 @@ elif page == "📈 AI Training Progress":
         chart_layout(fig2, "Estimated Total Corridor Delay per Test Episode (lower = better)",
                      height=320, xlabel="Training Stage",
                      ylabel="Approx. Total Delay (minutes)")
-        st.plotly_chart(fig2, use_container_width=True)
+        st.plotly_chart(fig2, width="stretch")
 
         # Explain the flat curve
         st.markdown("""
@@ -669,7 +803,7 @@ the recommended next step.
         fig3.update_layout(
             legend=dict(orientation="h", yanchor="bottom", y=1.02)
         )
-        st.plotly_chart(fig3, use_container_width=True)
+        st.plotly_chart(fig3, width="stretch")
         st.caption(
             f"Each episode is ~50 simulated minutes. "
             f"{len(mon_df):,} training episodes recorded across "
@@ -682,13 +816,13 @@ the recommended next step.
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE 4 — TGNN VS MLP COMPARISON
 # ─────────────────────────────────────────────────────────────────────────────
-elif page == "🔬 TGNN vs MLP Comparison":
-    st.title("🔬 Does the Graph Neural Network Help?")
-    st.markdown("""
-The AI uses a special type of neural network called a **Temporal Graph Neural Network (TGNN)**.
-This section compares it against a simpler neural network (MLP — Multi-Layer Perceptron)
-to see if the extra complexity pays off.
-""")
+elif page == "🧠 The Graph Brain":
+    kicker("The graph brain")
+    st.title("Does teaching the AI the road map actually help?")
+    lead("The AI's “brain” is a <b>Temporal Graph Neural Network</b> — it knows which "
+         "intersections connect to which, and remembers what traffic looked like a minute "
+         "ago. This page tests whether that extra sophistication earns its keep versus a "
+         "plain neural network.")
 
     st.markdown("""
 <div class="info-box">
@@ -761,7 +895,7 @@ decisions about signals that affect each other.
             chart_layout(fig, "Approximate Average Vehicle Delay — MLP vs TGNN (lower = better)",
                          height=320, ylabel="Approx. Avg Delay per Vehicle (seconds)")
             fig.update_layout(showlegend=False)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
             if abs(mlp_v - tgnn_v) < 0.2:
                 st.markdown("""
@@ -783,7 +917,7 @@ Testing on realistic dense demand is the recommended next step.
     abl_png = os.path.join(DEFENSE_DIR, "ablation_mlp_vs_tgnn.png")
     if os.path.exists(abl_png):
         st.image(abl_png, caption="Training curves: MLP vs TGNN reward over time",
-                 use_container_width=True)
+                 width="stretch")
 
     st.markdown("---")
     st.markdown("### 🔍 Architecture Comparison")
@@ -797,18 +931,17 @@ Testing on realistic dense demand is the recommended next step.
         {"Feature": "Graph edges",            "Standard MLP": "—", "TGNN": "588 road connections"},
         {"Feature": "Training complexity",    "Standard MLP": "Lower", "TGNN": "Higher"},
     ])
-    st.dataframe(arch_df, use_container_width=True, hide_index=True)
+    st.dataframe(arch_df, width="stretch", hide_index=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE 5 — FAILURE ANALYSIS
 # ─────────────────────────────────────────────────────────────────────────────
-elif page == "⚠️ Failure Analysis":
-    st.title("⚠️ What Went Wrong? (Honest Analysis)")
-    st.markdown("""
-A strong research project doesn't hide problems — it finds and explains them.
-This section documents two failures found during testing, and explains what
-causes them and how to fix them.
-""")
+elif page == "⚖️ Honest Limitations":
+    kicker("Honest limitations")
+    st.title("What breaks — and why we're telling you")
+    lead("A strong research project finds its own problems and explains them. Two real "
+         "failures showed up during long test runs. Here's what happens, what causes it, "
+         "and how it would be fixed.")
 
     st.markdown("""
 <div class="info-box">
@@ -842,7 +975,7 @@ never cleared for the remaining 4+ hours.
             "Fixed Timer Green Time": ["44.5%", "47.2%"],
             "Longest wait between greens": ["< 3 min", "12.8 min (AI) vs 1.6 min (Fixed)"],
         })
-        st.dataframe(comp_df, use_container_width=True, hide_index=True)
+        st.dataframe(comp_df, width="stretch", hide_index=True)
 
     st.markdown("---")
 
@@ -867,7 +1000,7 @@ with no green light ever coming.
             "Green windows for blocked movement": ["0", "180 windows (~20 sec each)"],
             "Outcome": ["Permanent blockage", "All vehicles cleared"],
         })
-        st.dataframe(j11_df, use_container_width=True, hide_index=True)
+        st.dataframe(j11_df, width="stretch", hide_index=True)
 
     st.markdown("---")
     st.markdown("### 🔧 Why does this happen and how to fix it?")
@@ -898,7 +1031,7 @@ The AI wins over a 50-minute simulation (the training length), but loses over 5 
         "Fixed-timer vehicles arrived": ["Baseline", "1,117 vehicles (16% more than AI)"],
         "Winner": ["✅ AI", "❌ Fixed Timer (AI has starvation failures)"],
     })
-    st.dataframe(horizon_df, use_container_width=True, hide_index=True)
+    st.dataframe(horizon_df, width="stretch", hide_index=True)
     st.markdown("""
 <div class="warn-box">
 <b>Key lesson:</b> The AI's 31.4% improvement in waiting time is real and valid for
@@ -912,9 +1045,11 @@ limitation that must be addressed before real-world use.
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE 6 — SYSTEM OVERVIEW
 # ─────────────────────────────────────────────────────────────────────────────
-elif page == "🗺️ System Overview":
-    st.title("🗺️ How Does the System Work?")
-    st.markdown("A plain-English guide to what was built and how all the pieces fit together.")
+elif page == "⚙️ How It Works":
+    kicker("How it works")
+    st.title("The whole system, in plain English")
+    lead("What was built, and how the pieces fit together — from the Kathmandu road map "
+         "to the traffic simulator to the AI making the decisions.")
 
     st.markdown("### 🏗️ The Big Picture")
     st.markdown("""
@@ -974,7 +1109,7 @@ Kathmandu Road Map (OpenStreetMap)
     if os.path.exists(corridor_img):
         st.image(corridor_img,
                  caption="The 12-signal corridor on the Kathmandu road network",
-                 use_container_width=True)
+                 width="stretch")
 
     st.markdown("---")
     st.markdown("### 🤖 How the AI Was Trained")
@@ -1007,7 +1142,7 @@ of real-world performance.
         {"Tool": "Leaflet.js + HTML", "What it does": "Live operational dashboard (real-time map view)"},
         {"Tool": "Google Colab", "What it does": "Cloud computing platform used for training (free CPU tier)"},
     ])
-    st.dataframe(tech_df, use_container_width=True, hide_index=True)
+    st.dataframe(tech_df, width="stretch", hide_index=True)
 
     obs_img = os.path.join(DEFENSE_DIR, "obs_layout.png")
     if os.path.exists(obs_img):
@@ -1016,14 +1151,16 @@ of real-world performance.
         st.image(obs_img,
                  caption="The 5,808-number observation: 48 lane-group nodes × "
                          "10 time steps × 12 features + action mask",
-                 use_container_width=False, width=600)
+                 width=600)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # PAGE 7 — ALL FIGURES
 # ─────────────────────────────────────────────────────────────────────────────
-elif page == "📁 All Figures":
-    st.title("📁 All Report Figures")
-    st.markdown("All generated figures from the project evaluation and analysis.")
+elif page == "🖼️ Figures & Downloads":
+    kicker("Figures & downloads")
+    st.title("Every chart and diagram in one place")
+    lead("All generated figures from the evaluation, training analysis, and system design. "
+         "Right-click any image to save it.")
 
     def show_pngs(directory, caption_prefix="", cols=2):
         pngs = sorted(glob.glob(os.path.join(directory, "*.png")))
@@ -1033,7 +1170,7 @@ elif page == "📁 All Figures":
         for i, png in enumerate(pngs):
             name = os.path.basename(png).replace("_", " ").replace(".png", "")
             grid[i % cols].image(png, caption=f"{caption_prefix}{name}",
-                                 use_container_width=True)
+                                 width="stretch")
         return True
 
     tab1, tab2, tab3, tab4 = st.tabs([

@@ -61,7 +61,8 @@ def _run_episode(model_path: str | None, label: str, steps: int,
     Run one evaluation episode.  Returns a dict with:
         rewards, waits, queues, arrived_cum, steps_run, mean_reward
     """
-    from env.sumo_env import KathmanduTrafficEnv, DELTA_TIME, N_PHASES, CORRIDOR_TLS
+    from env.sumo_env import (KathmanduTrafficEnv, DELTA_TIME, N_PHASES,
+                              LEGACY_CORRIDOR_TLS as CORRIDOR_TLS)
 
     print(f"\n[{label}] Starting episode (steps={steps}, seed={seed}, port={port})")
 
@@ -230,7 +231,8 @@ def _plot_action_mask(out_dir: str):
     except ImportError:
         return
 
-    from env.sumo_env import KathmanduTrafficEnv, CORRIDOR_TLS, N_PHASES
+    from env.sumo_env import (KathmanduTrafficEnv, N_PHASES,
+                              LEGACY_CORRIDOR_TLS as CORRIDOR_TLS)
 
     # We need a running SUMO to get the green phases; use a quick reset.
     try:
@@ -359,7 +361,7 @@ def _plot_corridor_map(out_dir: str):
 
     try:
         import sumolib
-        from env.sumo_env import NET_FILE, CORRIDOR_TLS
+        from env.sumo_env import NET_FILE, LEGACY_CORRIDOR_TLS as CORRIDOR_TLS
         net = sumolib.net.readNet(NET_FILE)
     except Exception as e:
         print(f"[corridor_map] could not load net ({e}) — skipping")

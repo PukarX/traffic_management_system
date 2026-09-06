@@ -64,7 +64,7 @@ arch_df = pd.DataFrame([
     {"Feature": "Training complexity",      "Standard MLP": "Lower",  "TGNN": "Higher"},
     {"Feature": "Expected advantage",       "Standard MLP": "Baseline","TGNN": "Dense/correlated demand"},
 ])
-st.dataframe(arch_df, use_container_width=True, hide_index=True)
+st.dataframe(arch_df, width="stretch", hide_index=True)
 
 # ── Ablation results ──────────────────────────────────────────────────────────
 st.divider()
@@ -99,7 +99,7 @@ if os.path.exists(ablation_path):
         chart_layout(fig, "Approx Avg Vehicle Delay — MLP vs TGNN (lower = better)",
                      height=300, ylabel="Approx. Delay (seconds)")
         fig.update_layout(showlegend=False)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
         st.markdown("""
 <div class="warn-box">
@@ -119,7 +119,7 @@ peak-hour Kathmandu demand — identified as the top recommended next step.
     abl_png = os.path.join(DEFENSE_DIR, "ablation_mlp_vs_tgnn.png")
     if os.path.exists(abl_png):
         st.image(abl_png, caption="MLP vs TGNN — training curves from defense run",
-                 use_container_width=True)
+                 width="stretch")
 
     with st.expander("📄 Raw defense summary"):
         st.code(summary_text, language="text")

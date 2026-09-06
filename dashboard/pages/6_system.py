@@ -66,7 +66,7 @@ if os.path.exists(corridor_img):
     st.image(corridor_img,
              caption="12 signalised intersections on the Kathmandu Ring Road corridor "
                      "(road-connected subset, ~2.2 × 0.76 km)",
-             use_container_width=True)
+             width="stretch")
 
 obs_img = os.path.join(DEFENSE_DIR, "obs_layout.png")
 if os.path.exists(obs_img):
@@ -77,7 +77,7 @@ if os.path.exists(obs_img):
         st.image(obs_img,
                  caption="The 5,808-number observation vector: "
                           "48 nodes × 10 time steps × 12 features + 48-dim phase mask",
-                 use_container_width=True)
+                 width="stretch")
     with col_txt:
         st.markdown("""
 **Per node, per time step (12 features):**
@@ -107,7 +107,7 @@ steps_df = pd.DataFrame([
     {"Step": "6", "What happened": "AI gradually learned to prioritise phases that clear the largest queues"},
     {"Step": "7", "What happened": "Final model tested against 4 other control strategies, 5 seeds each"},
 ])
-st.dataframe(steps_df, use_container_width=True, hide_index=True)
+st.dataframe(steps_df, width="stretch", hide_index=True)
 
 st.markdown("""
 <div class="warn-box">
@@ -130,7 +130,7 @@ with col_t1:
         {"Tool": "SUMO",           "Role": "Traffic microsimulator — virtual Kathmandu road environment"},
         {"Tool": "TraCI (Python)", "Role": "Step-by-step simulation control API"},
         {"Tool": "sumolib",        "Role": "Network file parser for road graph construction"},
-    ]), use_container_width=True, hide_index=True)
+    ]), width="stretch", hide_index=True)
 
     st.markdown("**AI & Machine Learning**")
     st.dataframe(pd.DataFrame([
@@ -138,7 +138,7 @@ with col_t1:
         {"Tool": "PyTorch Geometric",  "Role": "Graph neural network (GATConv)"},
         {"Tool": "Stable-Baselines3",  "Role": "PPO reinforcement learning implementation"},
         {"Tool": "Gymnasium",          "Role": "Reinforcement learning environment interface"},
-    ]), use_container_width=True, hide_index=True)
+    ]), width="stretch", hide_index=True)
 
 with col_t2:
     st.markdown("**Visualisation & Dashboard**")
@@ -146,14 +146,14 @@ with col_t2:
         {"Tool": "Streamlit",        "Role": "This analytics dashboard"},
         {"Tool": "Leaflet.js + HTML","Role": "Live operational dashboard (real-time map)"},
         {"Tool": "Plotly",           "Role": "Interactive charts in this dashboard"},
-    ]), use_container_width=True, hide_index=True)
+    ]), width="stretch", hide_index=True)
 
     st.markdown("**Infrastructure**")
     st.dataframe(pd.DataFrame([
         {"Tool": "Google Colab",  "Role": "Cloud CPU for training (free tier, 12 parallel workers)"},
         {"Tool": "Python 3.10+",  "Role": "Primary programming language"},
         {"Tool": "OpenStreetMap", "Role": "Source of real Kathmandu road topology"},
-    ]), use_container_width=True, hide_index=True)
+    ]), width="stretch", hide_index=True)
 
 # ── PPO Hyperparameters ───────────────────────────────────────────────────────
 st.divider()
@@ -170,4 +170,4 @@ with st.expander("⚙️ PPO Hyperparameters (verified from source code)"):
         {"Parameter": "n_workers",      "Value": "12",       "Meaning": "Parallel SUMO environments"},
         {"Parameter": "total_timesteps","Value": "500,000",  "Meaning": "Total training decisions"},
     ])
-    st.dataframe(hp_df, use_container_width=True, hide_index=True)
+    st.dataframe(hp_df, width="stretch", hide_index=True)

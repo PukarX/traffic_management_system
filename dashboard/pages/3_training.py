@@ -47,7 +47,7 @@ if curve:
     chart_layout(fig1, "🚗 Vehicles Served per Test (higher = better)",
                  height=320, xlabel="Training stage", ylabel="Vehicles completed journey")
     fig1.update_layout(showlegend=False)
-    col1.plotly_chart(fig1, use_container_width=True)
+    col1.plotly_chart(fig1, width="stretch")
     col1.caption("200-step test at each checkpoint. Higher = AI cleared more vehicles.")
 
     # Avg wait per vehicle
@@ -65,7 +65,7 @@ if curve:
     chart_layout(fig2, "⏱ Approx. Avg Vehicle Wait per Test (lower = better)",
                  height=320, xlabel="Training stage", ylabel="Approx. avg wait (seconds)")
     fig2.update_layout(showlegend=False)
-    col2.plotly_chart(fig2, use_container_width=True)
+    col2.plotly_chart(fig2, width="stretch")
     col2.caption("Derived from training signal. Lower = less waiting = better performance.")
 
     st.markdown("""
@@ -92,7 +92,7 @@ improvement. Retraining with calibrated demand is the top recommendation.
             "Approx Avg Wait (s)": f"~{w} ± {ws}",
             "Note": "★ Best served" if i == best else ("★ Least wait" if i == best_w else ""),
         })
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
 else:
     st.info("No learning_curve.json found. Run `python scripts/eval_curve.py` first.")
@@ -138,7 +138,7 @@ if mon_df is not None and "r" in mon_df.columns:
                      height=300, xlabel="Episode Number",
                      ylabel="Approx. Corridor Delay (minutes)")
         fig3.update_layout(legend=dict(orientation="h", yanchor="bottom", y=1.02))
-        st.plotly_chart(fig3, use_container_width=True)
+        st.plotly_chart(fig3, width="stretch")
         st.caption(f"{len(mon_df):,} episodes · {mon_df['_source'].nunique()} workers")
 
     with tab_defense:
@@ -161,7 +161,7 @@ if mon_df is not None and "r" in mon_df.columns:
                 ))
             chart_layout(fig4, "Defense Run — MLP vs TGNN Corridor Delay",
                          height=280, xlabel="Episode", ylabel="Approx. Delay (min)")
-            st.plotly_chart(fig4, use_container_width=True)
+            st.plotly_chart(fig4, width="stretch")
         else:
             st.info("No defense monitor files found.")
 else:

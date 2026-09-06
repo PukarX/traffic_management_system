@@ -4,7 +4,28 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vite + React</title>
+    <title>Kathmandu Digital Twin — TGNN+PPO Signal Control</title>
+    <script>
+      window.onerror = function(message, source, lineno, colno, error) {
+        document.body.innerHTML = `
+          <div style="color: red; padding: 20px; font-family: monospace; z-index: 99999; position: absolute; background: white; width: 100vw; height: 100vh;">
+            <h2>React Runtime Error!</h2>
+            <p><strong>Message:</strong> ${message}</p>
+            <p><strong>Source:</strong> ${source}:${lineno}:${colno}</p>
+            <pre style="background: #eee; padding: 10px;">${error ? error.stack : 'No stack trace'}</pre>
+          </div>
+        `;
+      };
+      window.onunhandledrejection = function(event) {
+        document.body.innerHTML = `
+          <div style="color: red; padding: 20px; font-family: monospace; z-index: 99999; position: absolute; background: white; width: 100vw; height: 100vh;">
+            <h2>Unhandled Promise Rejection!</h2>
+            <p><strong>Reason:</strong> ${event.reason}</p>
+            <pre style="background: #eee; padding: 10px;">${event.reason && event.reason.stack ? event.reason.stack : ''}</pre>
+          </div>
+        `;
+      };
+    </script>
   </head>
   <body>
     <div id="root"></div>

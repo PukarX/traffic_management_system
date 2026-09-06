@@ -31,7 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from env.sumo_env import (  # noqa: E402
-    KathmanduTrafficEnv, CORRIDOR_TLS, NET_FILE, ROUTE_FILE,
+    KathmanduTrafficEnv, LEGACY_CORRIDOR_TLS as CORRIDOR_TLS, NET_FILE, ROUTE_FILE,
     DELTA_TIME, MIN_GREEN,
 )
 
